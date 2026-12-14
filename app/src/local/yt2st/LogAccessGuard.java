@@ -35,7 +35,9 @@ final class LogAccessGuard {
     private static final long BOOT_PROMPT_MS = 20_000;                 // same as the old after-boot screen
     private static final long[] RETRY_DELAYS_MS = {20_000, 60_000, 120_000};
     private static final long RESULT_WAIT_MS = 15_000;                 // after the 3rd retry, before prompting
-    private static final long COOL_DOWN_MS = 30 * 60_000;
+    static final long COOL_DOWN_MS = 30 * 60_000;
+    /** COOL_DOWN_MS, shortened only by the adb test hook (Updater.DebugReceiver, guard_cooldown_s). */
+    static volatile long coolDownMs = COOL_DOWN_MS;
     private static final int MAX_PROMPTS = 3;
     private static final long CONSENT_BLOCK_MS = 60_000;               // Android's refusal cache
     private static final long SAFE_STABLE_MS = 8000;                   // same app in front for this long
@@ -118,7 +120,7 @@ final class LogAccessGuard {
                 if (now >= nextAt && safeMoment(now)) prompt(now);
                 break;
             case PROMPTED:
-                if (now - promptedAt < COOL_DOWN_MS) break;
+                if (now - promptedAt < coolDownMs) break;
                 if (prompts >= MAX_PROMPTS) {
                     state = GAVE_UP;
                     Status.event("slow mode: no more automatic prompts; open KikoHop and press Allow");
