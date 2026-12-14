@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_desc">KikoHop hands videos selected in the official YouTube app over to SmartTube and presses Back on YouTube. It only watches which app is in front; it does not read screen content.</string>
+</resources>
