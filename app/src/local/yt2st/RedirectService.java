@@ -57,15 +57,18 @@ public class RedirectService extends AccessibilityService
         logWatcher.start();
         lounge = new LoungeClient(this, this);
         lounge.start();
+        SelfAdb.launch(this);  // self-ADB log source (no-op until paired)
         // After a reboot no log source exists: show the status screen once so Android's
         // log-access prompt can appear (one click restores Shorts-friendly mode).
-        main.postDelayed(() -> {
+        main.postDelayed(new Runnable() { @Override public void run() {
             if (Status.logRouteAvailable()) return;
+            // self-ADB is paired but still connecting (Wi-Fi/adbd come up late after boot): wait for it.
+            if (SelfAdb.startingUp(RedirectService.this)) { main.postDelayed(this, 5000); return; }
             Status.event("no log source: opening status screen for the log-access prompt");
-            Intent i = new Intent(this, MainActivity.class).putExtra("boot", true)
+            Intent i = new Intent(RedirectService.this, MainActivity.class).putExtra("boot", true)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try { startActivity(i); } catch (Exception e) { Status.event("could not open status screen: " + e.getMessage()); }
-        }, 20000);
+        }}, 20000);
     }
 
     @Override public void onDestroy() {
@@ -75,6 +78,7 @@ public class RedirectService extends AccessibilityService
         Status.serviceRunning = false;
         if (logWatcher != null) logWatcher.shutdown();
         if (lounge != null) lounge.shutdown();
+        SelfAdb.shutdown();
         super.onDestroy();
     }
 

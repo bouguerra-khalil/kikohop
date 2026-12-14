@@ -70,6 +70,21 @@ In YouTube, open **Settings → Link with TV code**, then type the code in the *
 
 About 20 seconds after the TV starts, KikoHop opens and Android asks whether it may access all device logs. Select **Allow one-time access**; KikoHop closes by itself. Android asks again after every reboot. Without it, KikoHop falls back to the YouTube remote (if linked) and is slower; while that fallback is connected, YouTube refuses to play Shorts.
 
+To skip this prompt for good, use self-ADB (step 5).
+
+### 5. Self-ADB: no prompt after reboots (optional)
+
+KikoHop can read YouTube's log through the TV's own **Wireless debugging**, the same way a computer running `adb` does. It switches Wireless debugging on by itself after each reboot, so it needs the `WRITE_SECURE_SETTINGS` grant from step 2. You pair it once:
+
+1. On the TV, open **Settings → System → Developer options → Wireless debugging → Pair device with pairing code**. Note the 6-digit code.
+2. Press **Home**, not Back (Back cancels the pairing). Open **KikoHop**, type the code in the **Pairing code** field, and press **Pair**.
+3. The **Self-ADB** card turns green, and KikoHop appears in the Wireless debugging list of paired devices as `KikoHop@<model>`.
+
+From then on, no prompt and no computer are needed after a reboot. Notes:
+- Wireless debugging only switches on by itself on a Wi-Fi network you already allowed ("Always allow on this network").
+- Android forgets a paired key after 7 days without any connection, unless **Disable adb authorization timeout** is on in Developer options. KikoHop connects at every boot, so this only matters if the TV stays off for more than a week. After that, pair again.
+- To revoke access, remove `KikoHop@…` from the paired devices list.
+
 ## Settings
 
 Open **KikoHop** from the apps list to see its status and change settings.

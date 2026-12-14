@@ -25,8 +25,15 @@ final class Status {
     // In-app log reader: true while the current logcat session has Android's approval.
     static volatile boolean logApproved = false;
 
-    /** A log source (relay or approved in-app reader) is available: the Lounge remote can stay off. */
-    static boolean logRouteAvailable() { return relayAlive() || logApproved; }
+    // ---- self-ADB (SelfAdb.java): logcat through the TV's own adbd, no prompt ----
+    static volatile boolean selfAdbStreaming = false;   // logcat stream open
+    static volatile long selfAdbLastSeen = 0;           // connect time / last line read
+    static volatile String selfAdbState = "not started";
+    static boolean selfAdbAlive() { return selfAdbStreaming; }
+    // ---- end self-ADB ----
+
+    /** A log source (self-ADB, relay or approved in-app reader) is available: the Lounge remote can stay off. */
+    static boolean logRouteAvailable() { return selfAdbAlive() || relayAlive() || logApproved; }
 
     // Media-session access (SmartTube position/seek for the async resume prompt)
     static volatile Boolean mediaAccess = null;
