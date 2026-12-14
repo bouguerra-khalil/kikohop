@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private EditText adbCode;      // self-ADB pairing code
     private SwitchRow sRedirect, sResume, sEnd, sPrewarm, sCover, sUntilPlay, sAutoUpd, sMute;
     private SwitchRow sCoverVideo;   // hopping screen: thumbnail + title
+    private SwitchRow sAdBreaks;   // AdBreaks.java
     private TextView wifiAction;
     private TextView pairGrabView;   // pairing-code grab result (PairingCodeGrabber)
     private EditText code;
@@ -131,6 +132,9 @@ public class MainActivity extends Activity {
                 () -> Status.setCoverUntilPlaying(this, !Status.coverUntilPlaying(this)));
         sMute = new SwitchRow(right, "Mute while hopping", "Silence YouTube's player or ad during the switch",
                 () -> Status.setMuteEnabled(this, !Status.muteEnabled(this)));
+        sAdBreaks = new SwitchRow(right, "Count YouTube ad breaks",
+                "After each hop, ask YouTube (video ID only, no account) which ad breaks it announces",
+                () -> AdBreaks.setEnabled(this, !AdBreaks.enabled(this)));
 
         right.addView(section("ACTIONS"));
         wifiAction = actionRow(right, "Wireless debugging", "", this::wirelessDebugging);
@@ -323,6 +327,8 @@ public class MainActivity extends Activity {
 
         // Hops card: persisted counters (Stats.java), then the last hop and the last end-of-video action.
         String hops = Stats.summary(this);
+        String speed = HopTiming.summary(this);   // HopTiming.java
+        if (speed != null) hops += "\n" + speed;
         if (Status.lastRedirectAt > 0) hops += "\nLast: " + Status.lastRedirect + "  ·  " + Status.ago(Status.lastRedirectAt);
         if (EndOfVideo.lastAt > 0) hops += "\nVideo end: " + EndOfVideo.lastAction + "  ·  " + Status.ago(EndOfVideo.lastAt);
         cLast.set(Stats.total(this) > 0 ? GOLD : SUB, hops);
@@ -344,6 +350,7 @@ public class MainActivity extends Activity {
         sAutoUpd.set(Status.autoUpdate(this));
         sUntilPlay.set(Status.coverUntilPlaying(this) && Status.coverEnabled(this));
         sMute.set(Status.muteEnabled(this));
+        sAdBreaks.set(AdBreaks.enabled(this));
 
         String ev = Status.recentEvents();
         String[] lines = ev.split("\n");
