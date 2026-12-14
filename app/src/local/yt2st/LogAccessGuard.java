@@ -95,6 +95,8 @@ final class LogAccessGuard {
             prompts = 0;
             return;
         }
+        // self-ADB is paired but still connecting (Wi-Fi/adbd come up late after boot): give it up to 90 s.
+        if (SelfAdb.startingUp(svc)) return;
         if (state == BOOT) {
             if (now - startedAt < BOOT_PROMPT_MS) return;
             if (blocked()) return;

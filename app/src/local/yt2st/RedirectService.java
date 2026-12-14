@@ -65,6 +65,7 @@ public class RedirectService extends AccessibilityService
         logGuard = new LogAccessGuard(this, main);
         logGuard.start();
         Updater.startAutoChecks(this, main);
+        SelfAdb.launch(this);  // self-ADB log source (no-op until paired)
     }
 
     private LogAccessGuard logGuard;
@@ -78,6 +79,7 @@ public class RedirectService extends AccessibilityService
         if (logWatcher != null) logWatcher.shutdown();
         if (lounge != null) lounge.shutdown();
         if (endOfVideo != null) endOfVideo.shutdown();
+        SelfAdb.shutdown();
         super.onDestroy();
     }
 
@@ -85,6 +87,8 @@ public class RedirectService extends AccessibilityService
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getPackageName() != null) {
             String pkg = e.getPackageName().toString();
             if (!pkg.equals(getPackageName()) && !pkg.equals("com.android.systemui")) Status.foregroundPkg = pkg;
+            if (isSmartTube(pkg)) smartTubeSeenSinceHop = true;
+            else if (pkg.equals(YT_PKG) && smartTubeSeenSinceHop) backInYouTube = true;
             if (pkg.equals(YT_PKG)) Prewarm.onYouTubeInFront(this);
             if ((coverShown || mutedByUs) && isSmartTube(pkg)) main.postDelayed(this::hideCover, 250);
         }
@@ -104,9 +108,17 @@ public class RedirectService extends AccessibilityService
 
     // ---------------- dispatcher (main thread) ----------------
 
+    /**
+     * Duplicate filter: the same video within 8 s of a hop is an echo of that hop (YouTube logging the
+     * same page twice, or the Lounge remote catching up) — unless the user already came back from
+     * SmartTube to YouTube, in which case selecting it again is a real new selection.
+     */
     private boolean recentlyFired(String id) {
-        return id.equals(lastFiredId) && System.currentTimeMillis() - lastFiredAt < DEDUP_MS;
+        return id.equals(lastFiredId) && System.currentTimeMillis() - lastFiredAt < DEDUP_MS && !backInYouTube;
     }
+
+    /** True once YouTube is in front again after SmartTube showed the last hopped video. */
+    private boolean backInYouTube, smartTubeSeenSinceHop;
 
     private boolean youtubeInFront() {
         String fg = Status.foregroundPkg;
@@ -185,6 +197,8 @@ public class RedirectService extends AccessibilityService
         if (pkg == null) { hideCover(); Status.event("SmartTube not installed; leaving " + id + " in YouTube"); return; }
         lastFiredId = id;
         lastFiredAt = System.currentTimeMillis();
+        backInYouTube = false;
+        smartTubeSeenSinceHop = false;
 
         int t = startSec >= MIN_RESUME_SEC ? (int) Math.floor(startSec) : 0;
         String url = "https://www.youtube.com/watch?v=" + id + (t > 0 ? "&t=" + t + "s" : "");

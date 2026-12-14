@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="local.yt2st"
-    android:versionCode="3"
-    android:versionName="2.1">
+    android:versionCode="4"
+    android:versionName="2.2">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -74,6 +74,16 @@
             android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="local.yt2st.UPDATE_DEBUG" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Self-ADB pairing in the background, so the pairing dialog stays in front. DUMP = only shell/system may send. -->
+        <receiver
+            android:name=".SelfAdbPairReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="local.yt2st.ADB_PAIR" />
             </intent-filter>
         </receiver>
 

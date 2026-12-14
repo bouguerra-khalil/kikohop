@@ -36,6 +36,8 @@ public class MainActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView badge, events;
     private StatusCard cService, cDetect, cLounge, cWifi, cLast;
+    private StatusCard cSelfAdb;   // self-ADB
+    private EditText adbCode;      // self-ADB pairing code
     private SwitchRow sRedirect, sResume, sEnd, sPrewarm, sCover, sMute;
     private TextView wifiAction;
     private EditText code;
@@ -103,6 +105,7 @@ public class MainActivity extends Activity {
         left.addView(section("STATUS"));
         cService = new StatusCard(left, "Redirect service");
         cDetect = new StatusCard(left, "Video detection");
+        cSelfAdb = new StatusCard(left, "Self-ADB (TV's own wireless debugging)");
         cLounge = new StatusCard(left, "YouTube remote (Lounge)");
         cWifi = new StatusCard(left, "Wireless debugging");
         cLast = new StatusCard(left, "Hops");
@@ -151,6 +154,24 @@ public class MainActivity extends Activity {
         pairCard.addView(pill("Pair", () -> pair(code.getText().toString())));
         pairCard.addView(pill("Unpair", () -> { LoungeClient.unpair(this); Status.event("lounge: unpaired"); render(); }));
         right.addView(pairCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(4), 0, 0));
+
+        // ---- self-ADB pairing card ----
+        LinearLayout adbCard = horizontal();
+        adbCard.setGravity(Gravity.CENTER_VERTICAL);
+        adbCard.setPadding(dp(16), dp(10), dp(10), dp(10));
+        adbCard.setBackground(rounded(CARD, LINE, 1, 14));
+        adbCode = new EditText(this);
+        adbCode.setHint("Pairing code  (Developer options › Wireless debugging › Pair device)");
+        adbCode.setInputType(InputType.TYPE_CLASS_NUMBER);
+        adbCode.setTextColor(TEXT);
+        adbCode.setHintTextColor(SUB);
+        adbCode.setTextSize(14);
+        adbCode.setBackground(focusable(0x00000000, 0xFF1D1B17, 10));
+        adbCode.setPadding(dp(10), dp(8), dp(10), dp(8));
+        adbCard.addView(adbCode, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        adbCard.addView(pill("Pair", () -> adbPair(adbCode.getText().toString())));
+        right.addView(adbCard, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(8), 0, 0));
+        // ---- end self-ADB ----
 
         // ---------- recent activity ----------
         root.addView(section("RECENT ACTIVITY"));
@@ -215,6 +236,21 @@ public class MainActivity extends Activity {
     private void handlePairExtra(Intent i) {
         String c = i == null ? null : i.getStringExtra("pair");
         if (c != null) pair(c);
+        String a = i == null ? null : i.getStringExtra("adbpair");   // self-ADB: "CODE" or "CODE PORT"
+        if (a != null) adbPair(a);
+    }
+
+    /** Self-ADB: pair KikoHop with this TV's wireless debugging (one time). */
+    private void adbPair(String input) {
+        Status.event("self-ADB: pairing…");
+        new Thread(() -> {
+            try {
+                SelfAdb.pair(this, input);
+                h.post(() -> { adbCode.setText(""); render(); });
+            } catch (Exception e) {
+                Status.event("self-ADB: pairing failed: " + e.getMessage());
+            }
+        }).start();
     }
 
     private void pair(String c) {
@@ -248,11 +284,16 @@ public class MainActivity extends Activity {
         cService.set(Status.serviceRunning ? GREEN : RED,
                 Status.serviceRunning ? "Running" : "Not running — switch it on in Accessibility settings");
 
-        if (Status.logApproved) cDetect.set(GREEN, "Log reader active — instant hop, Shorts stay in YouTube");
+        if (Status.selfAdbAlive()) cDetect.set(GREEN, "Self-ADB active — instant hop, no prompt after reboots");
+        else if (Status.logApproved) cDetect.set(GREEN, "Log reader active — instant hop, Shorts stay in YouTube");
         else if (Status.relayAlive()) cDetect.set(GREEN, "adb relay active (heartbeat " + Status.ago(Status.relayLastSeen) + ")");
         else cDetect.set(AMBER, LogAccessGuard.describe());
         renderSlowBanner(on, logOk);
         renderUpdate();
+
+        if (Status.selfAdbAlive()) cSelfAdb.set(GREEN, "Connected — reads YouTube's log as the adb shell user");
+        else if (SelfAdb.isPaired(this)) cSelfAdb.set(AMBER, Status.selfAdbState);
+        else cSelfAdb.set(SUB, "Not paired — optional: enter the wireless debugging pairing code below");
 
         String ls = Status.loungeState;
         boolean paired = LoungeClient.isPaired(this);

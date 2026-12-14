@@ -72,6 +72,27 @@ About 20 seconds after the TV starts, KikoHop opens and Android asks whether it 
 
 If log access is lost later (or you skipped the prompt), KikoHop retries on its own three times over about three and a half minutes. Android only shows its prompt while KikoHop is on screen, so on Android 13 and later these retries mostly wait for another log source to come back. If that does not happen, KikoHop opens its screen again so the prompt can appear, with a banner saying it is in slow mode. It never does this in the middle of a video: it waits until you are on the home screen or browsing in YouTube (for example after you leave SmartTube). If you ignore the prompt, KikoHop waits 30 minutes before trying again, and stops after three prompts until log access is back. The **Video detection** card shows what it is doing, and you can press the banner at any time to ask for the prompt yourself.
 
+To skip this prompt for good, use self-ADB (step 5).
+
+### 5. Self-ADB: no prompt after reboots (optional)
+
+KikoHop can read YouTube's log through the TV's own **Wireless debugging**, the same way a computer running `adb` does. It switches Wireless debugging on by itself after each reboot, so it needs the `WRITE_SECURE_SETTINGS` grant from step 2. You pair it once:
+
+1. On the TV, open **Settings → System → Developer options → Wireless debugging → Pair device with pairing code**. Leave the dialog on screen: on Google TV, the pairing is cancelled as soon as another app comes to the front.
+2. While the dialog is showing, send the code and the port shown in it to KikoHop from a computer:
+
+   ```bash
+   adb shell am broadcast -a local.yt2st.ADB_PAIR -n local.yt2st/.SelfAdbPairReceiver --es code 123456 --ei port 41234
+   ```
+
+   The dialog closes by itself, and KikoHop appears in the paired devices list as `KikoHop@<model>`. (The **Pairing code** field in KikoHop does the same, but only on devices that keep the dialog open while another app is in front.)
+3. The **Self-ADB** card in KikoHop turns green.
+
+From then on, no prompt and no computer are needed after a reboot. Notes:
+- Wireless debugging only switches on by itself on a Wi-Fi network you already allowed ("Always allow on this network").
+- Android forgets a paired key after 7 days without any connection, unless **Disable adb authorization timeout** is on in Developer options. KikoHop connects at every boot, so this only matters if the TV stays off for more than a week. After that, pair again.
+- To revoke access, remove `KikoHop@…` from the paired devices list.
+
 ## Settings
 
 Open **KikoHop** from the apps list to see its status and change settings. The **Hops** card counts hops today (reset at midnight) and in total, plus "ads skipped (est.)": one per hop, an estimate rather than a count of ads YouTube would really have shown.
