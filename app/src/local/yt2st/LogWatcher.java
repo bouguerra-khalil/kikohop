@@ -6,8 +6,6 @@ import android.os.Build;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Source 1: YouTube TV is a Cobalt web app; Cobalt logs every page navigation, e.g.
@@ -15,11 +13,11 @@ import java.util.regex.Pattern;
  * Needs READ_LOGS (granted once over adb).
  */
 final class LogWatcher extends Thread {
-    interface Listener { void onLogVideo(String videoId, int startSec); }
-
-    private static final Pattern NAV = Pattern.compile("Navigated to https://www\\.youtube\\.com/tv#/watch\\?(\\S*)");
-    private static final Pattern VID = Pattern.compile("(?:^|&)v=([A-Za-z0-9_-]{11})");
-    private static final Pattern T = Pattern.compile("(?:^|&)t=(\\d+)");
+    interface Listener {
+        void onLogVideo(String videoId, int startSec);
+        /** Full watch navigation (list/index/cast markers, see WatchUrl). Defaults to the ID-only call. */
+        default void onLogWatch(WatchUrl w) { onLogVideo(w.videoId, w.startSec); }
+    }
 
     private final Context ctx;
     private final Listener listener;
@@ -120,14 +118,8 @@ final class LogWatcher extends Thread {
                     if (!line.contains("cobalt")) continue;
                     Status.logLinesSeen++;
                     Status.logLastLineAt = System.currentTimeMillis();
-                    Matcher m = NAV.matcher(line);
-                    if (!m.find()) continue;
-                    String query = m.group(1);
-                    Matcher v = VID.matcher(query);
-                    if (!v.find()) continue;
-                    Matcher t = T.matcher(query);
-                    int start = t.find() ? Integer.parseInt(t.group(1)) : -1;
-                    listener.onLogVideo(v.group(1), start);
+                    WatchUrl w = WatchUrl.parseLogLine(line);   // v, t, list, index (shared parser)
+                    if (w != null) listener.onLogWatch(w);
                 }
                 Status.logState = "logcat exited; restarting";
             } catch (Exception e) {

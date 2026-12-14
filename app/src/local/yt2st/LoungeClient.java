@@ -150,6 +150,7 @@ final class LoungeClient extends Thread {
         LoungeClient l = current;
         if (l == null) return;
         l.snapshotDone = true;
+        l.snapshotRequested = false;   // a request still waiting to start is no longer needed
         HttpURLConnection c = l.pollConn;
         if (c != null) c.disconnect();
     }
@@ -304,6 +305,7 @@ final class LoungeClient extends Thread {
             String type = body.getString(0);
             JSONObject args = body.length() > 1 ? body.optJSONObject(1) : null;
             Status.loungeLastEventAt = System.currentTimeMillis();
+            CastSignals.onLoungeEvent(type, args, deviceId);   // casting from phone / queue (CastSignals.java)
             if (DEBUG_EVENTS && (type.equals("nowPlaying") || type.equals("onStateChange") || type.startsWith("onAd") || type.equals("adPlaying"))) {
                 Status.event("dbg " + type + " v=" + (args == null ? "-" : args.optString("videoId", "-"))
                         + " t=" + (args == null ? "-" : args.optString("currentTime", "-"))

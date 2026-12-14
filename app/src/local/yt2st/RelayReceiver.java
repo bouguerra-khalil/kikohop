@@ -24,9 +24,18 @@ public class RelayReceiver extends BroadcastReceiver {
             LoungeClient.yieldToRelay();
         }
         if ("local.yt2st.VIDEO".equals(i.getAction())) {
+            // Extras: v (what existing relays send), optional q (whole watch query, e.g. "v=ID&list=PL…")
+            // or list / index. All go through the shared WatchUrl parser.
             String v = i.getStringExtra("v");
             RedirectService s = RedirectService.instance;
-            if (v != null && v.matches("[A-Za-z0-9_-]{11}") && s != null) s.onLogVideo(v, -1);
+            WatchUrl w = WatchUrl.parseQueryString(i.getStringExtra("q"));
+            if (w == null && v != null && v.matches("[A-Za-z0-9_-]{11}")) {
+                String idx = i.getStringExtra("index");
+                int index = -1;
+                try { if (idx != null) index = Integer.parseInt(idx); } catch (NumberFormatException ignored) {}
+                w = WatchUrl.of(v, -1, i.getStringExtra("list"), index);
+            }
+            if (w != null && s != null) s.onLogWatch(w);
         }
     }
 }
