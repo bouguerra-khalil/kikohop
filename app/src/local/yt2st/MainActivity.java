@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView badge, events;
     private StatusCard cService, cDetect, cLounge, cWifi, cLast;
-    private SwitchRow sRedirect, sResume, sCover, sMute;
+    private SwitchRow sRedirect, sResume, sEnd, sCover, sMute;
     private TextView wifiAction;
     private EditText code;
 
@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
                 () -> Status.setEnabled(this, !Status.enabled(this)));
         sResume = new SwitchRow(right, "Resume from YouTube", "",
                 () -> Status.setResumeMode(this, Status.nextResumeMode(Status.resumeMode(this))));
+        sEnd = new SwitchRow(right, "When video ends", "",
+                () -> EndOfVideo.setMode(this, EndOfVideo.next(EndOfVideo.mode(this))));
         sCover = new SwitchRow(right, "Black screen while hopping", "Hide YouTube's player during the switch",
                 () -> Status.setCoverEnabled(this, !Status.coverEnabled(this)));
         sMute = new SwitchRow(right, "Mute while hopping", "Silence YouTube's player or ad during the switch",
@@ -147,6 +149,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        MediaListener.smartTube(this);   // refreshes Status.mediaAccess for the "When video ends" hint
         h.post(refresh);
         // No log source yet: restart the in-app reader while this screen is in front, so Android
         // shows its "allow access to device logs" prompt (it is refused silently in the background).
@@ -231,6 +234,12 @@ public class MainActivity extends Activity {
         sResume.setLabel(rm.toUpperCase(java.util.Locale.US), !Status.RESUME_OFF.equals(rm),
                 Status.RESUME_WAIT.equals(rm) ? "Wait ~2 s for YouTube's saved position, then open there"
                 : "Off: SmartTube uses its own saved position");
+        String em = EndOfVideo.mode(this);
+        boolean noMedia = Boolean.FALSE.equals(Status.mediaAccess);
+        sEnd.setLabel(em.toUpperCase(java.util.Locale.US), !EndOfVideo.OFF.equals(em),
+                EndOfVideo.RETURN.equals(em) ? (noMedia ? "Needs notification access (see README)" : "Go back to YouTube when SmartTube's video finishes")
+                : EndOfVideo.AUTOPLAY.equals(em) ? "Stay in SmartTube; it plays its next video (SmartTube's own setting)"
+                : "Off: KikoHop does nothing; SmartTube's own setting decides");
         sCover.set(Status.coverEnabled(this));
         sMute.set(Status.muteEnabled(this));
 

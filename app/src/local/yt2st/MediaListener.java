@@ -35,7 +35,10 @@ public class MediaListener extends NotificationListenerService {
 
     /** Current position in seconds, extrapolated from the last update; -1 if unknown. */
     static double positionSec(MediaController mc) {
-        PlaybackState s = mc == null ? null : mc.getPlaybackState();
+        return positionSec(mc == null ? null : mc.getPlaybackState());
+    }
+
+    static double positionSec(PlaybackState s) {
         if (s == null || s.getPosition() < 0) return -1;
         long pos = s.getPosition();
         if (s.getState() == PlaybackState.STATE_PLAYING) {
