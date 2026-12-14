@@ -84,6 +84,7 @@ final class AdbConnection implements Closeable {
         if (m.cmd != A_OKAY) throw new IOException("expected OKAY, got " + cmdName(m.cmd));
         final int remoteId = m.arg0;
         raw.setSoTimeout(0);
+        if (tls != null) tls.setSoTimeout(0);   // Conscrypt keeps its own timeout for layered sockets
         return new InputStream() {
             private byte[] buf = new byte[0];
             private int pos;
