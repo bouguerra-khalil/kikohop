@@ -200,8 +200,7 @@ public class MainActivity extends Activity {
         else if (!on) setBadge("Paused", SUB);
         else if (logOk) {
             String m = Status.resumeMode(this);
-            setBadge(Status.RESUME_WAIT.equals(m) ? "Active  ·  wait for resume"
-                    : Status.RESUME_ASYNC.equals(m) ? "Active  ·  instant + resume prompt" : "Active  ·  instant", GREEN);
+            setBadge(Status.RESUME_WAIT.equals(m) ? "Active  ·  wait for resume" : "Active  ·  instant", GREEN);
         }
         else setBadge("Fallback  ·  allow log access", AMBER);
 
@@ -231,7 +230,6 @@ public class MainActivity extends Activity {
         String rm = Status.resumeMode(this);
         sResume.setLabel(rm.toUpperCase(java.util.Locale.US), !Status.RESUME_OFF.equals(rm),
                 Status.RESUME_WAIT.equals(rm) ? "Wait ~2 s for YouTube's saved position, then open there"
-                : Status.RESUME_ASYNC.equals(rm) ? "Open now; offer YouTube's position if 30 s+ apart"
                 : "Off: SmartTube uses its own saved position");
         sCover.set(Status.coverEnabled(this));
         sMute.set(Status.muteEnabled(this));

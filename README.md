@@ -53,7 +53,7 @@ adb shell pm grant local.yt2st android.permission.READ_LOGS
 # Optional: lets the "Wireless debugging" button in KikoHop switch it on directly.
 adb shell pm grant local.yt2st android.permission.WRITE_SECURE_SETTINGS
 
-# Optional: needed for the "Async" resume mode (reads SmartTube's playback position).
+# Optional: needed for "When video ends: Return" (reads SmartTube's playback state).
 adb shell cmd notification allow_listener local.yt2st/local.yt2st.MediaListener 0
 ```
 
@@ -63,7 +63,7 @@ These grants survive reboots and app updates. You do not need the computer again
 
 In YouTube, open **Settings → Link with TV code**, then type the code in the **TV code** field in KikoHop. The link appears in YouTube as a device named **KikoHop**. It is used to:
 
-- read YouTube's resume position (needed for the *Wait* and *Async* resume modes), and
+- read YouTube's resume position (needed for the *Wait* resume mode), and
 - detect videos when log access has not been allowed yet (slower fallback).
 
 ### 4. After each reboot (Android 13 and later)
@@ -77,7 +77,7 @@ Open **KikoHop** from the apps list to see its status and change settings.
 | Setting | What it does | Default |
 |---|---|---|
 | **Hop to SmartTube** | Master switch. Off leaves videos in YouTube. | On |
-| **Resume from YouTube** | Where SmartTube starts the video. Press to cycle through the modes below. | Off |
+| **Resume from YouTube** | Where SmartTube starts the video. Press to switch between the modes below. | Off |
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
 
@@ -85,7 +85,6 @@ Resume modes:
 
 - **Off** (instant): SmartTube opens immediately and resumes from its own saved position.
 - **Wait**: waits about 2 seconds for YouTube's saved position, then opens SmartTube there. Needs the linked YouTube remote.
-- **Async**: SmartTube opens immediately; if YouTube's saved position turns out to be 30 seconds or more away from where SmartTube started, a pop-up asks whether to jump to YouTube's position. Needs the linked YouTube remote and the notification-listener grant above.
 
 ## Tip: faster start in SmartTube
 

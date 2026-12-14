@@ -138,23 +138,12 @@ final class LoungeClient extends Thread {
     private static final long SNAPSHOT_MS = 3500;
 
     /** Ask for a short connection to read YouTube's nowPlaying/currentTime (resume position). */
-    static void requestSnapshot() { requestSnapshot(false, SNAPSHOT_MS); }
-
-    /**
-     * @param stopVideoAfter send "stopVideo" to YouTube before leaving (async mode: YouTube was not sent Back).
-     * @param maxMs          how long the snapshot may stay connected.
-     */
-    static void requestSnapshot(boolean stopVideoAfter, long maxMs) {
+    static void requestSnapshot() {
         LoungeClient l = current;
         if (l == null || !isPaired(l.ctx)) return;
         l.snapshotDone = false;
-        l.snapshotStopVideo = stopVideoAfter;
-        l.snapshotMs = maxMs;
         l.snapshotRequested = true;
     }
-
-    private volatile boolean snapshotStopVideo;
-    private volatile long snapshotMs = SNAPSHOT_MS;
 
     /** The dispatcher got what it needed: end the snapshot connection now. */
     static void endSnapshot() {
@@ -166,7 +155,7 @@ final class LoungeClient extends Thread {
     }
 
     private void snapshot(String screenId) {
-        long deadline = System.currentTimeMillis() + snapshotMs;
+        long deadline = System.currentTimeMillis() + SNAPSHOT_MS;
         try {
             if (token == null || System.currentTimeMillis() - tokenAt > 30 * 60_000) refreshToken(screenId);
             bind();                                    // initial events include nowPlaying + currentTime
@@ -184,26 +173,9 @@ final class LoungeClient extends Thread {
             if (!snapshotDone) Status.event("lounge snapshot: " + e.getMessage());
             if (e.getMessage() != null && e.getMessage().contains("401")) token = null;
         } finally {
-            if (sid != null && snapshotStopVideo) {
-                try { command("stopVideo"); Status.event("lounge: asked YouTube to stop its player"); }
-                catch (Exception e) { Status.event("lounge: stopVideo failed: " + e.getMessage()); }
-            }
             if (sid != null) terminateQuietly();
         }
     }
-
-    /** Sends a remote-control command (e.g. stopVideo, pause) on the current session. */
-    private void command(String cmd) throws Exception {
-        Map<String, String> q = sessionParams();
-        q.put("RID", String.valueOf(++rid));
-        Map<String, String> body = new LinkedHashMap<>();
-        body.put("count", "1");
-        body.put("ofs", String.valueOf(commandOfs++));
-        body.put("req0__sc", cmd);
-        post(BASE + "/bc/bind?" + encode(q), body);
-    }
-
-    private int commandOfs;
 
     private long tokenAt;
 
@@ -228,7 +200,7 @@ final class LoungeClient extends Thread {
         body.put("ui", "false");
         body.put("theme", "cl");
         body.put("loungeIdToken", token);
-        sid = null; gsession = null; aid = -1; rid = 1; commandOfs = 0;
+        sid = null; gsession = null; aid = -1; rid = 1;
         String text = post(BASE + "/bc/bind?RID=1&VER=8&CVER=1&auth_failure_option=send_error", body);
         parseChunks(new BufferedReader(new java.io.StringReader(text)));
         if (sid == null || gsession == null) throw new IOException("bind returned no session");

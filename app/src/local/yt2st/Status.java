@@ -28,7 +28,7 @@ final class Status {
     /** A log source (relay or approved in-app reader) is available: the Lounge remote can stay off. */
     static boolean logRouteAvailable() { return relayAlive() || logApproved; }
 
-    // Media-session access (SmartTube position/seek for the async resume prompt)
+    // Media-session access (SmartTube's playback state, used by "When video ends")
     static volatile Boolean mediaAccess = null;
 
     // Lounge remote
@@ -72,15 +72,15 @@ final class Status {
     static boolean enabled(Context c) { return prefs(c).getBoolean("enabled", true); }
     static void setEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("enabled", on).apply(); }
 
-    /** Off (default): redirect at once. On: wait ~1-3 s (behind a black screen) for YouTube's resume position. */
-    static final String RESUME_OFF = "off", RESUME_WAIT = "wait", RESUME_ASYNC = "async";
+    /** Off (default): redirect at once. Wait: wait ~1-3 s (behind a black screen) for YouTube's resume position. */
+    static final String RESUME_OFF = "off", RESUME_WAIT = "wait";
 
-    /** off (default): instant hop. wait: wait ~2 s for YouTube's position. async: hop now, offer YouTube's position in a pop-up. */
-    static String resumeMode(Context c) { return prefs(c).getString("resumeMode", RESUME_OFF); }
-    static void setResumeMode(Context c, String m) { prefs(c).edit().putString("resumeMode", m).apply(); }
-    static String nextResumeMode(String m) {
-        return RESUME_OFF.equals(m) ? RESUME_WAIT : RESUME_WAIT.equals(m) ? RESUME_ASYNC : RESUME_OFF;
+    /** off (default) or wait. Any other saved value (e.g. the removed "async" mode) reads as off. */
+    static String resumeMode(Context c) {
+        return RESUME_WAIT.equals(prefs(c).getString("resumeMode", RESUME_OFF)) ? RESUME_WAIT : RESUME_OFF;
     }
+    static void setResumeMode(Context c, String m) { prefs(c).edit().putString("resumeMode", m).apply(); }
+    static String nextResumeMode(String m) { return RESUME_WAIT.equals(m) ? RESUME_OFF : RESUME_WAIT; }
     /** Black "KikoHop → SmartTube…" screen while switching (hides YouTube's player). */
     static boolean coverEnabled(Context c) { return prefs(c).getBoolean("cover", true); }
     static void setCoverEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("cover", on).apply(); }
