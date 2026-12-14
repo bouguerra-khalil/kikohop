@@ -164,6 +164,7 @@ final class SelfAdb extends Thread {
         if (!v.find()) return;
         Matcher t = T.matcher(m.group(1));
         int start = t.find() ? Integer.parseInt(t.group(1)) : -1;
+        Status.event("self-ADB: saw " + v.group(1));
         RedirectService s = RedirectService.instance;
         if (s != null) s.onLogVideo(v.group(1), start);
     }
