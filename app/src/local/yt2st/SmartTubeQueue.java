@@ -43,8 +43,9 @@ final class SmartTubeQueue {
     private String pkg, hoppedId, source;
     private List<String> pending;
     private int sent;
-    private long hopAt, deadline, busyUntil, fetchHoldUntil;
+    private long deadline, busyUntil, fetchHoldUntil;
     private int generation;
+    private boolean sawSmartTube;
 
     SmartTubeQueue(Context ctx, Handler main, EndOfVideo endOfVideo) {
         this.ctx = ctx;
@@ -58,7 +59,7 @@ final class SmartTubeQueue {
         generation++;
         this.pkg = pkg;
         this.hoppedId = id;
-        hopAt = System.currentTimeMillis();
+        sawSmartTube = false;
     }
 
     /** True while KikoHop is about to queue (the hopping screen should stay up). */
@@ -142,8 +143,10 @@ final class SmartTubeQueue {
                 cancel();
                 return;
             }
-            // The user went back to YouTube before SmartTube played: drop it.
-            if (RedirectService.YT_PKG.equals(Status.foregroundPkg) && System.currentTimeMillis() - hopAt > 4000) {
+            // The user went back to YouTube (after SmartTube came up) before it played: drop it.
+            String fg = Status.foregroundPkg;
+            if (EndOfVideo.isSmartTube(fg)) sawSmartTube = true;
+            else if (sawSmartTube && RedirectService.YT_PKG.equals(fg)) {
                 Status.event("queue: back in YouTube; dropped " + source);
                 cancel();
                 return;
