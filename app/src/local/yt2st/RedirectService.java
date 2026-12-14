@@ -93,7 +93,18 @@ public class RedirectService extends AccessibilityService
             if (isSmartTube(pkg)) smartTubeSeenSinceHop = true;
             else if (pkg.equals(YT_PKG) && smartTubeSeenSinceHop) backInYouTube = true;
             if (pkg.equals(YT_PKG)) Prewarm.onYouTubeInFront(this);
-            if ((coverShown || mutedByUs) && isSmartTube(pkg)) main.postDelayed(this::hideCover, 250);
+            if ((coverShown || mutedByUs) && isSmartTube(pkg)) {
+                if (coverShown && Status.coverUntilPlaying(this) && !Boolean.FALSE.equals(Status.mediaAccess)) {
+                    // Keep the loading screen until SmartTube's player reports PLAYING for the hopped video.
+                    main.removeCallbacks(waitForPlayback);
+                    playbackWaitStart = android.os.SystemClock.elapsedRealtime();
+                    main.post(waitForPlayback);
+                } else {
+                    main.postDelayed(this::hideCover, 250);
+                }
+            } else if (coverShown && pkg.equals(YT_PKG) && smartTubeSeenSinceHop) {
+                hideCover();   // user backed out of SmartTube while it was still loading
+            }
         }
     }
 
@@ -244,6 +255,31 @@ public class RedirectService extends AccessibilityService
         });
     }
 
+    // ---------------- keep the loading screen until SmartTube plays ----------------
+
+    private long playbackWaitStart;
+    private final Runnable waitForPlayback = new Runnable() {
+        @Override public void run() {
+            if (!coverShown) return;
+            android.media.session.MediaController mc = MediaListener.smartTube(RedirectService.this);
+            if (Boolean.FALSE.equals(Status.mediaAccess)) { hideCover(); return; }   // no access: old behaviour
+            if (mc != null && MediaListener.isPlaying(mc) && hoppedVideoShown(mc)) {
+                long ms = android.os.SystemClock.elapsedRealtime() - playbackWaitStart;
+                Status.event("video playing in SmartTube (" + ms + " ms after it opened)");
+                main.postDelayed(RedirectService.this::hideCover, 120);   // let the first frame reach the screen
+                return;
+            }
+            main.postDelayed(this, 100);
+        }
+    };
+
+    /** True if SmartTube's session shows the video we hopped (or does not report an ID at all). */
+    private boolean hoppedVideoShown(android.media.session.MediaController mc) {
+        android.media.MediaMetadata md = mc.getMetadata();
+        String id = md == null ? null : md.getString(android.media.MediaMetadata.METADATA_KEY_MEDIA_ID);
+        return id == null || lastFiredId == null || id.contains(lastFiredId);
+    }
+
     private boolean isSmartTube(String pkg) {
         for (String p : SMARTTUBE_PKGS) if (p.equals(pkg)) return true;
         return false;
@@ -252,7 +288,7 @@ public class RedirectService extends AccessibilityService
     /** Hides YouTube's own playback/ad and silences it until SmartTube is in front. */
     private void showCover() {
         main.removeCallbacks(coverTimeout);
-        main.postDelayed(coverTimeout, 6000);              // safety: never leave it up
+        main.postDelayed(coverTimeout, Status.coverUntilPlaying(this) ? 12000 : 6000);   // safety: never leave it up
         if (coverShown || mutedByUs) return;
         if (Status.coverEnabled(this)) try {
             WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -318,6 +354,7 @@ public class RedirectService extends AccessibilityService
     }
 
     private void hideCover() {
+        main.removeCallbacks(waitForPlayback);
         main.removeCallbacks(coverTimeout);
         if (mutedByUs) {
             try {

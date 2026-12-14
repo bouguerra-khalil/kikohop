@@ -89,7 +89,15 @@ final class Status {
     static void setResumeMode(Context c, String m) { prefs(c).edit().putString("resumeMode", m).apply(); }
     static String nextResumeMode(String m) { return RESUME_WAIT.equals(m) ? RESUME_OFF : RESUME_WAIT; }
     /** Black "KikoHop → SmartTube…" screen while switching (hides YouTube's player). */
+    /** Install new KikoHop releases automatically (at a quiet moment) instead of waiting for "Install". */
+    static boolean autoUpdate(Context c) { return prefs(c).getBoolean("autoUpdate", true); }
+    static void setAutoUpdate(Context c, boolean on) { prefs(c).edit().putBoolean("autoUpdate", on).apply(); }
+
     static boolean coverEnabled(Context c) { return prefs(c).getBoolean("cover", true); }
+
+    /** Keep the hopping screen until SmartTube's video is actually playing (instead of SmartTube's own spinner). */
+    static boolean coverUntilPlaying(Context c) { return prefs(c).getBoolean("coverUntilPlaying", true); }
+    static void setCoverUntilPlaying(Context c, boolean on) { prefs(c).edit().putBoolean("coverUntilPlaying", on).apply(); }
     static void setCoverEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("cover", on).apply(); }
 
     /** Mute the TV sound while switching (silences YouTube's player/ad). */

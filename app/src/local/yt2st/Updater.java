@@ -53,6 +53,9 @@ public final class Updater {
     private static final long FIRST_CHECK_MS = 60_000;          // after service start (network may be slow at boot)
     private static final long TICK_MS = 60 * 60_000;            // how often the auto-check timer wakes up
     private static final long INTERVAL_MS = 12 * 3600_000L;     // at most one successful auto-check per 12 h
+    private static final long AUTO_INTERVAL_MS = 6 * 3600_000L; // with auto-update on: every 6 h
+    private static final long AUTO_TICK_MS = 60_000;            // auto-install waits for a quiet moment, checked every minute
+    private static final long QUIET_AFTER_HOP_MS = 120_000;     // no auto-install within 2 min of a hop
     private static final long RETRY_MS = 60 * 60_000;           // after a failed auto-check
     static final String ACTION_STATUS = "local.yt2st.UPDATE_STATUS";
 
@@ -134,7 +137,8 @@ public final class Updater {
         autoTick = new Runnable() {
             @Override public void run() {
                 maybeCheck(c);
-                h.postDelayed(this, TICK_MS);
+                maybeAutoInstall(c);
+                h.postDelayed(this, Status.autoUpdate(c) ? AUTO_TICK_MS : TICK_MS);
             }
         };
         h.postDelayed(autoTick, FIRST_CHECK_MS);
@@ -150,7 +154,8 @@ public final class Updater {
         Context c = ctx.getApplicationContext();
         load(c);
         long now = System.currentTimeMillis();
-        if (now - lastCheckAt < INTERVAL_MS || now - lastAttemptAt < RETRY_MS) return;
+        long interval = Status.autoUpdate(c) ? AUTO_INTERVAL_MS : INTERVAL_MS;
+        if (now - lastCheckAt < interval || now - lastAttemptAt < RETRY_MS) return;
         checkNow(c, false);
     }
 
@@ -272,6 +277,49 @@ public final class Updater {
             // No settings screen found: carry on; Android's installer explains how to allow it.
         }
         installAfterPermission = false;
+        installCore(c, false);
+    }
+
+    // ---------------- automatic install ----------------
+
+    /** Set while an automatic install is running: a confirmation screen is then NOT popped up. */
+    static volatile boolean autoInstalling;
+    private static String autoFailedVersion;
+    private static boolean permissionHintShown;
+
+    /**
+     * Auto-update: installs a pending update by itself at a quiet moment — not while SmartTube plays,
+     * not within 2 min of a hop, not while KikoHop's hopping screen is up. Android 12+ installs it
+     * silently because KikoHop is the installer of record; if Android still wants a confirmation,
+     * KikoHop does not pop it up and leaves the "Install" button on its screen instead.
+     */
+    static void maybeAutoInstall(Context c) {
+        if (!Status.autoUpdate(c) || busy || !updateAvailable(c) || latestUrl == null) return;
+        if (latestVersion.equals(autoFailedVersion)) return;                 // tried once; wait for manual Install
+        if (!c.getPackageManager().canRequestPackageInstalls()) {
+            if (!permissionHintShown) {
+                permissionHintShown = true;
+                Status.event("update: auto-update needs \"Install unknown apps\" for KikoHop (press Install once)");
+            }
+            return;
+        }
+        if (!quietMoment(c)) return;
+        Status.event("update: installing " + latestVersion + " automatically");
+        autoInstalling = true;
+        installCore(c, true);
+    }
+
+    private static boolean quietMoment(Context c) {
+        if (System.currentTimeMillis() - Status.lastRedirectAt < QUIET_AFTER_HOP_MS) return false;
+        String fg = Status.foregroundPkg;
+        for (String p : RedirectService.SMARTTUBE_PKGS) if (p.equals(fg)) return false;
+        android.media.session.MediaController mc = MediaListener.smartTube(c);
+        if (mc != null && MediaListener.isPlaying(mc)) return false;           // playing in the background
+        if (c.getPackageName().equals(fg)) return false;                       // user is on KikoHop's screen
+        return true;
+    }
+
+    private static void installCore(Context c, boolean auto) {
         synchronized (Updater.class) {
             if (busy) return;
             busy = true;
@@ -288,6 +336,7 @@ public final class Updater {
             } catch (Exception e) {
                 progress = "Update failed: " + msg(e);
                 Status.event("update: failed: " + msg(e));
+                if (auto) { autoFailedVersion = version; autoInstalling = false; }
                 deleteDownloads(c);
             } finally {
                 busy = false;
@@ -473,6 +522,13 @@ public final class Updater {
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (confirm == null) { progress = "Install failed: no confirmation screen"; return; }
+                if (autoInstalling) {
+                    autoInstalling = false;
+                    autoFailedVersion = latestVersion;
+                    progress = "Android wants a confirmation — press Install";
+                    Status.event("update: Android asked to confirm; not interrupting you — press Install in KikoHop");
+                    return;
+                }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     c.startActivity(confirm);
@@ -489,6 +545,7 @@ public final class Updater {
             } else {
                 String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 progress = st == PackageInstaller.STATUS_FAILURE_ABORTED ? "Install cancelled" : "Install failed: " + (m == null ? "status " + st : m);
+                if (autoInstalling) { autoInstalling = false; autoFailedVersion = latestVersion; }
                 Status.event("update: " + progress.toLowerCase(java.util.Locale.US));
                 prefs(c).edit().remove("updInstalling").apply();
                 deleteDownloads(c);
