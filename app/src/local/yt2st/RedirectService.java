@@ -57,22 +57,20 @@ public class RedirectService extends AccessibilityService
         logWatcher.start();
         lounge = new LoungeClient(this, this);
         lounge.start();
-        // After a reboot no log source exists: show the status screen once so Android's
-        // log-access prompt can appear (one click restores Shorts-friendly mode).
-        main.postDelayed(() -> {
-            if (Status.logRouteAvailable()) return;
-            Status.event("no log source: opening status screen for the log-access prompt");
-            Intent i = new Intent(this, MainActivity.class).putExtra("boot", true)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            try { startActivity(i); } catch (Exception e) { Status.event("could not open status screen: " + e.getMessage()); }
-        }, 20000);
+        // No log source (after a reboot, or lost later): retry, then open the status screen so
+        // Android's log-access prompt can appear (one click restores Shorts-friendly mode).
+        logGuard = new LogAccessGuard(this, main);
+        logGuard.start();
     }
+
+    private LogAccessGuard logGuard;
 
     @Override public void onDestroy() {
         hidePrompt();
         hideCover();
         instance = null;
         Status.serviceRunning = false;
+        if (logGuard != null) logGuard.stop();
         if (logWatcher != null) logWatcher.shutdown();
         if (lounge != null) lounge.shutdown();
         super.onDestroy();
