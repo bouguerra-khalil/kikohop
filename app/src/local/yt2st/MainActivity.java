@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private EditText adbCode;      // self-ADB pairing code
     private SwitchRow sRedirect, sResume, sEnd, sPrewarm, sCover, sMute;
     private TextView wifiAction;
+    private TextView pairGrabView;   // pairing-code grab result (PairingCodeGrabber)
     private EditText code;
     // slow-mode banner (LogAccessGuard) and in-app updates (Updater)
     private TextView slowBanner, updPill, updTitle, updValue;
@@ -126,6 +127,12 @@ public class MainActivity extends Activity {
 
         right.addView(section("ACTIONS"));
         wifiAction = actionRow(right, "Wireless debugging", "", this::wirelessDebugging);
+        // pairgrab: long-press OK = open Wireless debugging > "Pair device with pairing code" and read the code.
+        ((View) wifiAction.getParent()).setOnLongClickListener(v -> { pairingCodeGrab(); return true; });
+        pairGrabView = text("", 13, GOLD_LIGHT, Typeface.create("sans-serif", Typeface.NORMAL));
+        pairGrabView.setPadding(dp(16), 0, dp(16), dp(8));
+        pairGrabView.setVisibility(View.GONE);
+        right.addView(pairGrabView);
         actionRow(right, "Accessibility settings", "Where KikoHop's service is switched on",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         updValue = actionRow(right, "Check for updates", "", () -> {
@@ -305,6 +312,7 @@ public class MainActivity extends Activity {
         boolean wifi = wirelessDebuggingOn();
         cWifi.set(wifi ? GREEN : SUB, wifi ? "On" : "Off");
         wifiAction.setText(wifi ? "On" : (canWriteSecureSettings() ? "Press to switch on" : "Opens Developer options"));
+        renderPairGrab();
 
         // Hops card: persisted counters (Stats.java), then the last hop and the last end-of-video action.
         String hops = Stats.summary(this);
@@ -593,6 +601,125 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             startActivity(new Intent(Settings.ACTION_SETTINGS));
         }
+    }
+
+    // ---------------- pairing-code grab (PairingCodeGrabber) ----------------
+
+    /** Line under the "Wireless debugging" row; holds the code only until pairing finishes. */
+    private static volatile String grabLine;
+    private static volatile long grabLineAt;
+    private static final long GRAB_LINE_MS = PairingCodeGrabber.ARM_MS;
+
+    private void renderPairGrab() {
+        String l = grabLine;
+        if (l != null && System.currentTimeMillis() - grabLineAt > GRAB_LINE_MS && !l.startsWith("Paired")) {
+            grabLine = l = null;    // a code is only valid while Settings' pairing screen stays open
+        }
+        pairGrabView.setVisibility(l == null ? View.GONE : View.VISIBLE);
+        pairGrabView.setText(l == null ? "" : l);
+    }
+
+    private static void setGrabLine(String l) { grabLine = l; grabLineAt = System.currentTimeMillis(); }
+
+    /**
+     * Long-press on "Wireless debugging": switch it on (when allowed), arm the grab, open Developer
+     * options; KikoHop's accessibility service then clicks "Wireless debugging" > "Pair device with
+     * pairing code" and reads the code. TvSettings has no exported intent for the Wireless
+     * debugging screen itself (AOSP 14), so Developer options is the closest entry point.
+     */
+    private void pairingCodeGrab() {
+        if (!wirelessDebuggingOn() && canWriteSecureSettings()) {
+            try {
+                Settings.Global.putInt(getContentResolver(), ADB_WIFI, 1);
+                Status.event("wireless debugging switched on");
+            } catch (SecurityException e) {
+                Status.event("could not switch wireless debugging: " + e.getMessage());
+            }
+        }
+        boolean armed = PairingCodeGrabber.arm(this, true, new GrabListener(getApplicationContext()));
+        if (armed) {
+            setGrabLine("Opening Wireless debugging › Pair device with pairing code…");
+        } else {
+            setGrabLine("Turn on KikoHop's accessibility service to read the pairing code automatically");
+            android.widget.Toast.makeText(this, "KikoHop's accessibility service is off: open the pairing screen and type the code",
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
+        render();
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+        } catch (Exception e) {
+            PairingCodeGrabber.disarm("Developer options not available");
+            startActivity(new Intent(Settings.ACTION_SETTINGS));
+        }
+    }
+
+    /** Gets the grabbed code while Settings' pairing screen is still in front, then pairs. */
+    private static final class GrabListener implements PairingCodeGrabber.Listener {
+        private final android.content.Context app;
+
+        GrabListener(android.content.Context app) { this.app = app; }
+
+        @Override public void onPairingInfo(String code, String host, int port) {
+            String where = (host != null ? host : "this TV") + (port > 0 ? ":" + port : " (port: mDNS)");
+            setGrabLine("Pairing code " + code + "  ·  " + where + "  —  pairing…");
+            android.widget.Toast.makeText(app, "KikoHop read the pairing code — pairing…", android.widget.Toast.LENGTH_SHORT).show();
+            // Pair right away, off the main thread: TvSettings stops the pairing server as soon as
+            // its pairing screen is left, so KikoHop must not come to the front before this ends.
+            new Thread(() -> {
+                String result;
+                boolean bringToFront = true;
+                try {
+                    result = selfAdbPair(app, code, port);
+                    if (result == null) {
+                        // No self-ADB client in this build: leave the code on screen for manual use.
+                        setGrabLine("Pairing code " + code + "  ·  " + where + "  (self-ADB pairing not in this build)");
+                        bringToFront = false;
+                    } else {
+                        Status.event("self-ADB: paired with " + result);
+                        setGrabLine("Paired ✓  (" + where + ")");
+                    }
+                } catch (Throwable t) {
+                    Throwable c = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
+                    Status.event("self-ADB: pairing failed: " + c.getMessage());
+                    setGrabLine("Pairing failed: " + c.getMessage());
+                }
+                if (bringToFront) {
+                    android.content.Context ctx = RedirectService.instance != null ? RedirectService.instance : app;
+                    try {
+                        ctx.startActivity(new Intent(ctx, MainActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                    } catch (Exception ignored) {}
+                }
+            }, "pairgrab").start();
+        }
+
+        @Override public void onGrabStatus(String status) {
+            String l = grabLine;
+            if (l != null && (l.startsWith("Paired") || l.startsWith("Pairing"))) return;
+            setGrabLine("Pairing code not read: " + status);
+        }
+    }
+
+    /**
+     * Hands the code to KikoHop's own adb client. Returns the paired device GUID, or null when this
+     * build has no self-ADB client. Throws when pairing fails.
+     *
+     * INTEGRATION: assumes feat/selfadb's {@code static String SelfAdb.pair(Context c, String input)}
+     * with input "CODE PORT" (it pairs against 127.0.0.1:PORT and finds the port over mDNS when only
+     * "CODE" is given). Called by reflection so this branch builds before self-ADB is merged; once
+     * it is on main, replace the body with:
+     *     return SelfAdb.pair(c, port > 0 ? code + " " + port : code);
+     */
+    static String selfAdbPair(android.content.Context c, String code, int port) throws Exception {
+        java.lang.reflect.Method m;
+        try {
+            m = Class.forName("local.yt2st.SelfAdb").getDeclaredMethod("pair", android.content.Context.class, String.class);
+        } catch (ClassNotFoundException | NoSuchMethodException e) {
+            return null;
+        }
+        m.setAccessible(true);
+        Object guid = m.invoke(null, c, port > 0 ? code + " " + port : code);
+        return guid == null ? "TV" : guid.toString();
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }

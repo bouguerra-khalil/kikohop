@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_desc">KikoHop hands videos selected in the official YouTube app over to SmartTube and presses Back on YouTube. It only watches which app is in front; it does not read screen content.</string>
+    <string name="a11y_desc">KikoHop hands videos selected in the official YouTube app over to SmartTube and presses Back on YouTube. Normally it only watches which app is in front and does not read screen content. Screen reading is used for one thing: when you long-press \"Wireless debugging\" in KikoHop, it opens the TV\'s Settings and reads the wireless-debugging pairing code from the Settings screen (for at most 2 minutes, Settings app only) so it can pair itself without typing. The code is not stored.</string>
 </resources>

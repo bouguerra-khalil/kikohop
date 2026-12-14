@@ -31,7 +31,7 @@ You can also install from a computer: `adb install -r KikoHop.apk`.
 
 ### 1. Turn on the accessibility service
 
-Open **Settings → System → Accessibility → KikoHop redirect** and switch it on (the **Accessibility settings** button in KikoHop opens that screen). Android starts the service at every boot from then on. KikoHop only watches which app is in front; it does not read screen content.
+Open **Settings → System → Accessibility → KikoHop redirect** and switch it on (the **Accessibility settings** button in KikoHop opens that screen). Android starts the service at every boot from then on. KikoHop normally only watches which app is in front; it does not read screen content. The one exception is the pairing-code grab below, which you start yourself.
 
 If the switch cannot be turned on, enable it over adb instead (this keeps any other accessibility services you already use):
 
@@ -65,6 +65,12 @@ In YouTube, open **Settings → Link with TV code**, then type the code in the *
 
 - read YouTube's resume position (needed for the *Wait* resume mode), and
 - detect videos when log access has not been allowed yet (slower fallback).
+
+### Pairing code from Settings (long-press "Wireless debugging")
+
+Long-press OK on the **Wireless debugging** row in KikoHop (a short press works as before). KikoHop switches wireless debugging on (if it was granted `WRITE_SECURE_SETTINGS`), opens **Developer options**, selects **Wireless debugging → Pair device with pairing code** for you, reads the 6-digit code and the IP address and port shown there, and pairs its own adb client with the TV. When it is done, KikoHop comes back to the front and shows **Paired ✓** under the row. If the automatic clicks do not reach the pairing screen, open it yourself within 2 minutes; KikoHop still reads the code. Keep the pairing screen open until KikoHop comes back: the TV stops accepting the code as soon as that screen is left, and it shows a new code each time it is opened.
+
+Why KikoHop's accessibility service may read screen content: Android only lets an accessibility service read text on screen if it declares this up front; Android shows KikoHop's explanation of it in its accessibility settings. KikoHop uses it only for this grab. It reads nothing until you long-press the row, then for at most 2 minutes it reads only windows of the Settings app, and then it goes back to watching which app is in front. The code is handed to the pairing step and is not logged or saved.
 
 ### 4. After each reboot (Android 13 and later)
 

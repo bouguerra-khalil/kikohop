@@ -71,6 +71,7 @@ public class RedirectService extends AccessibilityService
     private LogAccessGuard logGuard;
 
     @Override public void onDestroy() {
+        PairingCodeGrabber.disarm("accessibility service stopped");   // pairgrab
         hideCover();
         instance = null;
         Status.serviceRunning = false;
@@ -84,6 +85,8 @@ public class RedirectService extends AccessibilityService
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        // pairgrab: Settings events while a pairing-code grab is armed (no-op otherwise).
+        PairingCodeGrabber.onEvent(e);
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getPackageName() != null) {
             String pkg = e.getPackageName().toString();
             if (!pkg.equals(getPackageName()) && !pkg.equals("com.android.systemui")) Status.foregroundPkg = pkg;

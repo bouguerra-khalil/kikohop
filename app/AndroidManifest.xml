@@ -26,6 +26,12 @@
         <package android:name="com.teamsmart.videomanager.tv" />
         <package android:name="com.liskovsoft.smarttubetv.beta" />
         <package android:name="com.google.android.youtube.tv" />
+        <!-- PairingCodeGrabber: read Settings' own (localized) labels to find "Wireless debugging". -->
+        <package android:name="com.android.tv.settings" />
+        <package android:name="com.android.settings" />
+        <intent>
+            <action android:name="android.settings.APPLICATION_DEVELOPMENT_SETTINGS" />
+        </intent>
         <!-- LogAccessGuard: recognise the home screen (a safe moment for the log-access prompt). -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
