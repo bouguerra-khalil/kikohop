@@ -55,3 +55,34 @@ Apache-2.0); no third-party source is copied, so nothing changes for the MIT rep
 - Wireless debugging stays on while KikoHop runs (same as today when the relay is used); adbd
   only accepts paired keys.
 - Re-pairing needed if the user revokes debugging authorisations, or after 7 idle days (see above).
+
+## Verified on the TV (Chromecast with Google TV, Android 14), 2026-12-14
+
+- `test/selfadb/run.sh vectors`: Ed25519 RFC 8032 vector, M/N decode to BoringSSL's coordinates,
+  HKDF RFC 5869, SPAKE2/AES-GCM round trips.
+- The real `adb pair` (BoringSSL, Mac) paired with our Java pairing server running on the TV via
+  `app_process` (platform Conscrypt + `SSLSockets.exportKeyingMaterial`): SPAKE2 interop confirmed.
+- `AdbConnection` from the Mac JVM, using the Mac's already-paired key, against the TV's adbd:
+  TLS + CNXN + `shell:` stream works (uid 2000 shell).
+- KikoHop paired with the TV's adbd in 0.2 s (`self-ADB: paired with adb-<serial>`).
+  The first connect found the adbd port through the app's NsdManager discovery.
+- After a reinstall (process restart + accessibility service rebind), self-ADB reconnected 0.28 s
+  after service start (using the remembered port). The boot fallback did not open the status screen.
+  With the in-app reader not running, a YouTube selection was detected:
+  `self-ADB: saw 5XQPqwGJW7g` -> `log: selected 5XQPqwGJW7g` -> `-> SmartTube 5XQPqwGJW7g [log]`.
+- APK: 320,151 -> 336,535 bytes (+16 KB), no native code.
+
+### Google TV pairing-dialog behaviour
+
+Google TV Settings cancels pairing as soon as another activity comes to the front (seen twice:
+`am start` of KikoHop's screen, and KikoHop's auto-opened status screen). So pairing must run
+in the background while the dialog stays in front: `SelfAdbPairReceiver` (adb broadcast, DUMP-protected)
+or a caller of `SelfAdb.pair(Context, code, host, port)` such as an accessibility service reading the
+dialog. The in-app "Pairing code" field cannot work on this TV (the dialog is gone once you are in KikoHop).
+
+### Not yet verified
+
+- A real reboot: wireless debugging off -> KikoHop switches it on -> mDNS finds the new port -> connects
+  before the 20 s boot fallback (or within the 90 s grace that `SelfAdb.startingUp()` gives it).
+  Watch for "self-ADB: switched wireless debugging on" and "self-ADB: connected" in the activity list.
+- The 7-day key expiry path (re-pair needed if the TV is unused for more than 7 days).
