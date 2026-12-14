@@ -9,7 +9,7 @@ Browse in the official YouTube app on your Android TV, and when you select a vid
 - An Android TV / Google TV device running Android 11 or later. Tested on a Chromecast with Google TV (Android 14).
 - [SmartTube](https://github.com/yuliskov/SmartTube) installed (stable or beta). Get it only from its official sources, with Downloader as well: code **`28544`** (stable, SmartTube's official code) or the direct link `https://github.com/yuliskov/SmartTube/releases/download/latest/smarttube_stable.apk`.
 - The official YouTube app for TV.
-- A computer with `adb`, once, for the one-time permission grants (`brew install android-platform-tools` on macOS).
+- No computer: KikoHop's setup screen walks you through everything with the remote. (A computer is only needed if Android greys out the accessibility switch; see [Restricted setting](#restricted-setting).)
 
 ## Install with Downloader
 
@@ -27,13 +27,46 @@ Browse in the official YouTube app on your Android TV, and when you select a vid
 
 You can also install from a computer: `adb install -r KikoHop.apk`.
 
-## One-time setup
+## One-time setup (no computer needed)
 
-### 1. Turn on the accessibility service
+Open **KikoHop** from the apps list. The first time, it opens **Set up KikoHop**: a checklist where each step turns green once it is done, with one button per step. You can open it again later with **Setup** on the main KikoHop screen.
 
-Open **Settings → System → Accessibility → KikoHop redirect** and switch it on (the **Accessibility settings** button in KikoHop opens that screen). Android starts the service at every boot from then on. KikoHop normally only watches which app is in front; it does not read screen content. The one exception is the pairing-code grab below, which you start yourself.
+1. **Accessibility service.** Press **Open settings**, select **KikoHop redirect** and switch it on. Android then starts KikoHop at every boot. KikoHop normally only watches which app is in front and does not read screen content. The one exception is reading the pairing code in step 4, which you start yourself. If the switch is greyed out, see [Restricted setting](#restricted-setting).
+2. **Developer options.** Press **Open About**, select **Android TV OS build** and press OK seven times (Settings → System → About).
+3. **Wireless debugging.** Press **Open Developer options** and switch on **Wireless debugging**. If the TV asks, choose **Always allow on this network**. After a restart, KikoHop can only switch wireless debugging back on by itself on a network you allowed.
+4. **Pair KikoHop.** Press **Pair**. KikoHop opens **Wireless debugging → Pair device with pairing code**, reads the 6-digit code and pairs its own adb client with the TV. It then shows up in the paired devices list as `KikoHop@<model>`. Don't press anything until KikoHop comes back to the front (about 10 seconds): the TV cancels pairing as soon as another screen comes to the front, and it shows a new code each time the pairing screen opens. If the automatic clicks do not reach the pairing screen, open it yourself within 2 minutes; KikoHop still reads the code. Long-pressing OK on the **Wireless debugging** row of the main screen starts the same pairing.
+5. **Permissions.** Once it is paired, KikoHop grants itself, over its own wireless-debugging connection, the permissions that used to need a computer:
+   - `READ_LOGS`: read which video YouTube opened (instant mode);
+   - `WRITE_SECURE_SETTINGS`: switch wireless debugging back on after a restart;
+   - notification access for KikoHop's media listener: read SmartTube's playback state (needed for *When video ends: Return*).
 
-If the switch cannot be turned on, enable it over adb instead (this keeps any other accessibility services you already use):
+   KikoHop restarts for a moment after it gets `READ_LOGS`; this is how Android applies that permission. Each time KikoHop connects (for example after a reboot), it checks these permissions again and grants any that are missing. Each grant adds one line to the recent activity.
+6. **YouTube remote (optional).** In YouTube, open **Settings → Link with TV code**, type the code in KikoHop and press **Link**. The link appears in YouTube as a device named **KikoHop**. KikoHop uses it to read YouTube's resume position (needed for the *Wait* resume mode) and to detect videos when no log source is available (a slower fallback).
+
+Press **Finish**. From then on, no prompt and no computer are needed after a reboot: KikoHop switches wireless debugging on, connects to it and reads YouTube's log as the adb shell user.
+
+Why KikoHop's accessibility service may read screen content: Android only lets an accessibility service read text on screen if the service declares this up front, and Android shows KikoHop's explanation in its accessibility settings. KikoHop uses this only to read the pairing code. It reads nothing until you press **Pair** (or long-press the row). It then reads only windows of the Settings app, for at most 2 minutes, and goes back to watching which app is in front. The code goes to the pairing step and is not logged or saved.
+
+Notes on the wireless-debugging pairing:
+- Wireless debugging only switches back on by itself on a Wi-Fi network you already allowed (**Always allow on this network**).
+- Android forgets a paired key after 7 days without any connection, unless **Disable adb authorization timeout** is on in Developer options. KikoHop connects at every boot, so this only matters if the TV stays off for more than a week. After that, pair again (step 4).
+- To revoke access, remove `KikoHop@…` from the paired devices list.
+
+### Restricted setting
+
+On Android 13 and later, Android can block the accessibility switch for apps installed outside the Play Store: it is greyed out and says *Controlled by restricted setting*. Look under **Settings → Apps → KikoHop** for an option that allows restricted settings. If your TV has no such option, you need a computer once (see below): run `adb shell appops set local.yt2st ACCESS_RESTRICTED_SETTINGS allow`, or switch the service on with the adb commands below.
+
+### Without pairing: log-access prompt after each reboot (Android 13 and later)
+
+If KikoHop is not paired with wireless debugging, it reads YouTube's log with Android's own permission prompt instead. About 20 seconds after the TV starts, KikoHop opens and Android asks whether it may access all device logs. Select **Allow one-time access**; KikoHop closes by itself. Android asks again after every reboot. Without it, KikoHop falls back to the YouTube remote (if linked) and is slower; while that fallback is connected, YouTube refuses to play Shorts.
+
+If log access is lost later (or you skipped the prompt), KikoHop retries on its own three times over about three and a half minutes. Android only shows its prompt while KikoHop is on screen, so on Android 13 and later these retries mostly wait for another log source to come back. If that does not happen, KikoHop opens its screen again so the prompt can appear, with a banner saying it is in slow mode. It never does this in the middle of a video: it waits until you are on the home screen or browsing in YouTube (for example after you leave SmartTube). If you ignore the prompt, KikoHop waits 30 minutes before trying again, and stops after three prompts until log access is back. The **Video detection** card shows what it is doing, and you can press the banner at any time to ask for the prompt yourself.
+
+### Advanced: setup from a computer
+
+Everything above can also be done with `adb` from a computer (`brew install android-platform-tools` on macOS). Turn on **Developer options** and **USB debugging** or **Wireless debugging**, and connect with `adb connect <tv-ip>:<port>` (Wireless debugging needs `adb pair` first).
+
+Switch the accessibility service on (this keeps any other accessibility services you already use):
 
 ```bash
 cur=$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')
@@ -42,62 +75,23 @@ adb shell settings put secure enabled_accessibility_services "${cur:+$cur:}local
 adb shell settings put secure accessibility_enabled 1
 ```
 
-### 2. Grant permissions from a computer
-
-Turn on **Developer options** (Settings → System → About → press *Android TV OS build* seven times), then **USB debugging** or **Wireless debugging**, and connect with `adb connect <tv-ip>:<port>` (Wireless debugging needs `adb pair` first). Then run:
+Grant the permissions (the same ones KikoHop grants itself in step 5):
 
 ```bash
-# Required for instant mode: lets KikoHop read which video YouTube opened.
 adb shell pm grant local.yt2st android.permission.READ_LOGS
-
-# Optional: lets the "Wireless debugging" button in KikoHop switch it on directly.
 adb shell pm grant local.yt2st android.permission.WRITE_SECURE_SETTINGS
-
-# Optional: needed for "When video ends: Return" (reads SmartTube's playback state).
 adb shell cmd notification allow_listener local.yt2st/local.yt2st.MediaListener 0
 ```
 
-These grants survive reboots and app updates. You do not need the computer again unless you reinstall from scratch.
+These grants survive reboots and app updates.
 
-### 3. Link the YouTube remote (optional)
+Pair KikoHop's own adb client without the automatic code reading: on the TV, open **Settings → System → Developer options → Wireless debugging → Pair device with pairing code** and leave that screen open. Then send the code and port it shows:
 
-In YouTube, open **Settings → Link with TV code**, then type the code in the **TV code** field in KikoHop. The link appears in YouTube as a device named **KikoHop**. It is used to:
+```bash
+adb shell am broadcast -a local.yt2st.ADB_PAIR -n local.yt2st/.SelfAdbPairReceiver --es code 123456 --ei port 41234
+```
 
-- read YouTube's resume position (needed for the *Wait* resume mode), and
-- detect videos when log access has not been allowed yet (slower fallback).
-
-### Pairing code from Settings (long-press "Wireless debugging")
-
-Long-press OK on the **Wireless debugging** row in KikoHop (a short press works as before). KikoHop switches wireless debugging on (if it was granted `WRITE_SECURE_SETTINGS`), opens **Developer options**, selects **Wireless debugging → Pair device with pairing code** for you, reads the 6-digit code and the IP address and port shown there, and pairs its own adb client with the TV. When it is done, KikoHop comes back to the front and shows **Paired ✓** under the row. If the automatic clicks do not reach the pairing screen, open it yourself within 2 minutes; KikoHop still reads the code. Keep the pairing screen open until KikoHop comes back: the TV stops accepting the code as soon as that screen is left, and it shows a new code each time it is opened.
-
-Why KikoHop's accessibility service may read screen content: Android only lets an accessibility service read text on screen if it declares this up front; Android shows KikoHop's explanation of it in its accessibility settings. KikoHop uses it only for this grab. It reads nothing until you long-press the row, then for at most 2 minutes it reads only windows of the Settings app, and then it goes back to watching which app is in front. The code is handed to the pairing step and is not logged or saved.
-
-### 4. After each reboot (Android 13 and later)
-
-About 20 seconds after the TV starts, KikoHop opens and Android asks whether it may access all device logs. Select **Allow one-time access**; KikoHop closes by itself. Android asks again after every reboot. Without it, KikoHop falls back to the YouTube remote (if linked) and is slower; while that fallback is connected, YouTube refuses to play Shorts.
-
-If log access is lost later (or you skipped the prompt), KikoHop retries on its own three times over about three and a half minutes. Android only shows its prompt while KikoHop is on screen, so on Android 13 and later these retries mostly wait for another log source to come back. If that does not happen, KikoHop opens its screen again so the prompt can appear, with a banner saying it is in slow mode. It never does this in the middle of a video: it waits until you are on the home screen or browsing in YouTube (for example after you leave SmartTube). If you ignore the prompt, KikoHop waits 30 minutes before trying again, and stops after three prompts until log access is back. The **Video detection** card shows what it is doing, and you can press the banner at any time to ask for the prompt yourself.
-
-To skip this prompt for good, use self-ADB (step 5).
-
-### 5. Self-ADB: no prompt after reboots (optional)
-
-KikoHop can read YouTube's log through the TV's own **Wireless debugging**, the same way a computer running `adb` does. It switches Wireless debugging on by itself after each reboot, so it needs the `WRITE_SECURE_SETTINGS` grant from step 2. You pair it once:
-
-1. On the TV, open **Settings → System → Developer options → Wireless debugging → Pair device with pairing code**. Leave the dialog on screen: on Google TV, the pairing is cancelled as soon as another app comes to the front.
-2. While the dialog is showing, send the code and the port shown in it to KikoHop from a computer:
-
-   ```bash
-   adb shell am broadcast -a local.yt2st.ADB_PAIR -n local.yt2st/.SelfAdbPairReceiver --es code 123456 --ei port 41234
-   ```
-
-   The dialog closes by itself, and KikoHop appears in the paired devices list as `KikoHop@<model>`. (The **Pairing code** field in KikoHop does the same, but only on devices that keep the dialog open while another app is in front.)
-3. The **Self-ADB** card in KikoHop turns green.
-
-From then on, no prompt and no computer are needed after a reboot. Notes:
-- Wireless debugging only switches on by itself on a Wi-Fi network you already allowed ("Always allow on this network").
-- Android forgets a paired key after 7 days without any connection, unless **Disable adb authorization timeout** is on in Developer options. KikoHop connects at every boot, so this only matters if the TV stays off for more than a week. After that, pair again.
-- To revoke access, remove `KikoHop@…` from the paired devices list.
+The pairing screen closes by itself, and the **Self-ADB** card in KikoHop turns green. (The **Pairing code** field in KikoHop does the same, but only on devices that keep the pairing screen open while another app is in front; Google TV does not.)
 
 ## Settings
 
@@ -126,7 +120,7 @@ Count YouTube ad breaks: without an account, YouTube only announces the **pre-ro
 When video ends:
 
 - **Off**: KikoHop does nothing; SmartTube's own end-of-video setting decides what happens.
-- **Return**: when the video finishes, KikoHop presses Back in SmartTube so you land on the YouTube page you came from (if SmartTube is still in front after two presses, it opens YouTube instead). This also applies when SmartTube jumps to its next video at the end. Only videos that KikoHop opened are followed; if you pick another video inside SmartTube, KikoHop leaves it alone. Needs the notification-listener grant above.
+- **Return**: when the video finishes, KikoHop presses Back in SmartTube so you land on the YouTube page you came from (if SmartTube is still in front after two presses, it opens YouTube instead). This also applies when SmartTube jumps to its next video at the end. Only videos that KikoHop opened are followed; if you pick another video inside SmartTube, KikoHop leaves it alone. Needs notification access (setup step 5).
 - **Autoplay**: KikoHop stays out of the way so SmartTube can continue with its next video. Whether it does depends on SmartTube's own end-of-video setting.
 
 ## Updates

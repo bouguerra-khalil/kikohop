@@ -57,6 +57,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Setup wizard (no computer): opened from MainActivity. -->
+        <activity
+            android:name=".SetupActivity"
+            android:label="KikoHop setup"
+            android:exported="false" />
+
         <!-- Video IDs from the adb log relay. DUMP = only shell/system may send. -->
         <receiver
             android:name=".RelayReceiver"
