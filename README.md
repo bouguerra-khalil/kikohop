@@ -89,6 +89,16 @@ Resume modes:
 - **Wait**: waits about 2 seconds for YouTube's saved position, then opens SmartTube there. Needs the linked YouTube remote.
 - **Async**: SmartTube opens immediately; if YouTube's saved position turns out to be 30 seconds or more away from where SmartTube started, a pop-up asks whether to jump to YouTube's position. Needs the linked YouTube remote and the notification-listener grant above.
 
+## Updates
+
+KikoHop checks for a new release on GitHub about a minute after the TV starts and then at most every 12 hours. You can also press **Check for updates** on its screen. When a newer version exists, the screen shows **Update to X available — Install** (and a gold **Update** button at the top). KikoHop never interrupts what you are watching for this; it only adds a line to the recent activity.
+
+Pressing **Install** downloads `KikoHop.apk` from the latest release, checks that it is KikoHop, that it is not older than the installed version, and that it is signed with the same key as the installed app (it refuses anything else), and then hands it to Android's installer. Your settings and permissions are kept.
+
+The first time, Android asks you to allow KikoHop to install apps: switch KikoHop on under **Install unknown apps** (on Google TV: **Settings → Apps → Security & restrictions → Unknown sources**) and press Back; the install then continues. Depending on the Android version, Android may also ask you to confirm the update. After the update, KikoHop restarts and, on Android 13 and later, asks for log access again as after a reboot.
+
+You can also allow it from a computer: `adb shell appops set local.yt2st REQUEST_INSTALL_PACKAGES allow`.
+
 ## Tip: faster start in SmartTube
 
 On a 1080p TV, set SmartTube's video format to **1080p 60fps VP9** in its player settings. In our measurements this cut the time to first frame from about 4.5 s to about 3.0 s.

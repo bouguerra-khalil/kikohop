@@ -39,8 +39,8 @@ public class MainActivity extends Activity {
     private SwitchRow sRedirect, sResume, sCover, sMute;
     private TextView wifiAction;
     private EditText code;
-    // slow-mode banner (LogAccessGuard)
-    private TextView slowBanner;
+    // slow-mode banner (LogAccessGuard) and in-app updates (Updater)
+    private TextView slowBanner, updPill, updTitle, updValue;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() { render(); h.postDelayed(this, 500); }
@@ -67,6 +67,11 @@ public class MainActivity extends Activity {
         titles.addView(title);
         titles.addView(text("YouTube to browse  ·  SmartTube to watch", 15, SUB, Typeface.create("sans-serif-light", Typeface.NORMAL)));
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        updPill = pill("", () -> Updater.install(this));
+        updPill.setTextColor(BG);
+        updPill.setBackground(focusable(GOLD, 0xFFF3D36B, 40));
+        updPill.setVisibility(View.GONE);
+        header.addView(updPill);
         badge = text("", 15, BG, Typeface.create("sans-serif-medium", Typeface.NORMAL));
         badge.setPadding(dp(18), dp(8), dp(18), dp(8));
         header.addView(badge);
@@ -116,6 +121,14 @@ public class MainActivity extends Activity {
         wifiAction = actionRow(right, "Wireless debugging", "", this::wirelessDebugging);
         actionRow(right, "Accessibility settings", "Where KikoHop's service is switched on",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        updValue = actionRow(right, "Check for updates", "", () -> {
+            if (Updater.updateAvailable(this)) Updater.install(this); else Updater.checkNow(this, true);
+            render();
+        });
+        updValue.setMaxWidth(dp(240));
+        updValue.setSingleLine(true);
+        updValue.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        updTitle = (TextView) ((LinearLayout) updValue.getParent()).getChildAt(0);
 
         // pairing card
         LinearLayout pairCard = horizontal();
@@ -168,6 +181,8 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         LogAccessGuard.screenInFront = true;
+        Updater.onScreenResumed(this);
+        Updater.maybeCheck(this);
         h.post(refresh);
         // No log source yet: restart the in-app reader while this screen is in front, so Android
         // shows its "allow access to device logs" prompt (it is refused silently in the background).
@@ -233,6 +248,7 @@ public class MainActivity extends Activity {
         else if (Status.relayAlive()) cDetect.set(GREEN, "adb relay active (heartbeat " + Status.ago(Status.relayLastSeen) + ")");
         else cDetect.set(AMBER, LogAccessGuard.describe());
         renderSlowBanner(on, logOk);
+        renderUpdate();
 
         String ls = Status.loungeState;
         boolean paired = LoungeClient.isPaired(this);
@@ -291,6 +307,41 @@ public class MainActivity extends Activity {
         Status.event("asking Android for log access");
         LogWatcher.restartForConsent();
         render();
+    }
+
+    // ---------------- updates (Updater) ----------------
+
+    private void renderUpdate() {
+        boolean avail = Updater.updateAvailable(this);
+        String prog = Updater.progress;
+        if (avail) {
+            android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder(
+                    "Update to " + Updater.latestVersion + " available — Install");
+            String notes = Updater.latestNotes;
+            if (notes != null && !notes.isEmpty()) {
+                int start = t.length();
+                t.append('\n').append(notes);
+                t.setSpan(new android.text.style.RelativeSizeSpan(0.8f), start, t.length(), 0);
+                t.setSpan(new android.text.style.ForegroundColorSpan(SUB), start, t.length(), 0);
+            }
+            updTitle.setText(t);
+            updValue.setText(prog != null ? prog : "");
+            updPill.setText("Update " + Updater.latestVersion);
+            updPill.setVisibility(View.VISIBLE);
+        } else {
+            updTitle.setText("Check for updates");
+            long at = Updater.lastCheckAt;
+            String v = Updater.clean(Updater.installedVersion(this));
+            updValue.setText(prog != null ? prog : at == 0 ? "v" + v
+                    : "v" + v + "  ·  up to date  ·  " + agoLong(at));
+            updPill.setVisibility(View.GONE);
+        }
+    }
+
+    private static String agoLong(long t) {
+        long m = (System.currentTimeMillis() - t) / 60_000;
+        return m < 1 ? "just checked" : m < 60 ? "checked " + m + "m ago"
+                : m < 48 * 60 ? "checked " + (m / 60) + "h ago" : "checked " + (m / 1440) + "d ago";
     }
 
     private void setBadge(String t, int color) {
