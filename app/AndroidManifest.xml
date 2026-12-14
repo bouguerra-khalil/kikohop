@@ -52,7 +52,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Only used to see SmartTube's media session (position + seek for the async resume prompt). -->
+        <!-- Only used to see SmartTube's media session (playback state for "When video ends"). -->
         <service
             android:name=".MediaListener"
             android:exported="true"

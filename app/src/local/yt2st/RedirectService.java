@@ -69,7 +69,6 @@ public class RedirectService extends AccessibilityService
     }
 
     @Override public void onDestroy() {
-        hidePrompt();
         hideCover();
         instance = null;
         Status.serviceRunning = false;
@@ -120,11 +119,6 @@ public class RedirectService extends AccessibilityService
             fire(id, -1, "log");
             return;
         }
-        if (Status.RESUME_ASYNC.equals(mode)) {
-            if (LoungeClient.isPaired(this) && !Status.loungeState.startsWith("connected")) startAsync(id);
-            else fire(id, -1, "log");
-            return;
-        }
         if (Status.loungeState.startsWith("connected")) {
             // Lounge remote already connected (no log source before): wait for its resume position.
             startPending(id, "log+lounge", LOUNGE_WAIT_MS);
@@ -141,11 +135,6 @@ public class RedirectService extends AccessibilityService
     private static final long SNAPSHOT_WAIT_MS = 3000;
 
     private void fromLounge(String id, double t, int state) {
-        if (id.equals(asyncId) && asyncYt < 0) {
-            if (t >= MIN_RESUME_SEC) { asyncYt = t; LoungeClient.endSnapshot(); }
-            else if (state == 1 || state == LoungeClient.STATE_AD) { asyncYt = 0; LoungeClient.endSnapshot(); }
-            return;
-        }
         if (!Status.enabled(this) || recentlyFired(id)) return;
         if (id.equals(pendingId)) {
             if (t > bestTime) bestTime = t;
@@ -183,12 +172,9 @@ public class RedirectService extends AccessibilityService
         pendingId = null;
     }
 
-    private void fire(String id, double startSec, String via) { fire(id, startSec, via, true); }
-
-    /** @param leaveYouTube press Back on YouTube and end any snapshot (false in async mode). */
-    private void fire(String id, double startSec, String via, boolean leaveYouTube) {
+    private void fire(String id, double startSec, String via) {
         cancelPending();
-        if (leaveYouTube) LoungeClient.endSnapshot();
+        LoungeClient.endSnapshot();
         if (recentlyFired(id)) return;
         String pkg = smartTubePackage();
         if (pkg == null) { hideCover(); Status.event("SmartTube not installed; leaving " + id + " in YouTube"); return; }
@@ -199,7 +185,7 @@ public class RedirectService extends AccessibilityService
         String url = "https://www.youtube.com/watch?v=" + id + (t > 0 ? "&t=" + t + "s" : "");
 
         // 1) Leave YouTube's watch page so its player stops and Back later lands on the browse page.
-        if (leaveYouTube && (Status.foregroundPkg.equals(YT_PKG) || Status.foregroundPkg.equals("?"))) {
+        if (Status.foregroundPkg.equals(YT_PKG) || Status.foregroundPkg.equals("?")) {
             performGlobalAction(GLOBAL_ACTION_BACK);
         }
         // 2) Open SmartTube on the same video.
@@ -216,181 +202,6 @@ public class RedirectService extends AccessibilityService
             Status.event("failed to open SmartTube: " + e.getMessage());
             hideCover();
         }
-    }
-
-    // ---------------- async resume: hop now, offer YouTube's position later ----------------
-
-    private static final long ASYNC_SNAPSHOT_MS = 8000, ASYNC_MAX_MS = 25000;
-    private static final int PROMPT_TOLERANCE_SEC = 30, PROMPT_SECONDS = 15;
-    private String asyncId;
-    private double asyncYt = -1;      // YouTube's resume position; 0 = none/fresh; -1 = not known yet
-    private long asyncSince;
-
-    private void startAsync(String id) {
-        fire(id, -1, "log (async resume)", false);   // SmartTube opens now; YouTube keeps loading underneath
-        asyncId = id;
-        asyncYt = -1;
-        asyncSince = System.currentTimeMillis();
-        LoungeClient.requestSnapshot(true, ASYNC_SNAPSHOT_MS);   // read position, then stopVideo on YouTube
-        main.removeCallbacks(asyncTick);
-        main.postDelayed(asyncTick, 500);
-    }
-
-    private final Runnable asyncTick = new Runnable() {
-        @Override public void run() {
-            if (asyncId == null) return;
-            long age = System.currentTimeMillis() - asyncSince;
-            if (asyncYt == 0 || age > ASYNC_MAX_MS) { finishAsync(asyncYt == 0 ? "no YouTube position" : "timed out"); return; }
-            android.media.session.MediaController mc = MediaListener.smartTube(RedirectService.this);
-            if (asyncYt > 0 && MediaListener.isPlaying(mc)) {
-                double st = MediaListener.positionSec(mc);
-                if (st >= 0 && Math.abs(asyncYt - st) > PROMPT_TOLERANCE_SEC) {
-                    Status.event("async: YouTube " + fmt(asyncYt) + " vs SmartTube " + fmt(st) + " → asking");
-                    showResumePrompt(asyncYt, st);
-                    finishAsync(null);
-                } else {
-                    finishAsync("positions match (YouTube " + fmt(asyncYt) + ", SmartTube " + fmt(st) + ")");
-                }
-                return;
-            }
-            main.postDelayed(this, 300);
-        }
-    };
-
-    private void finishAsync(String why) {
-        if (why != null) Status.event("async: " + why);
-        asyncId = null;
-        main.removeCallbacks(asyncTick);
-    }
-
-    private static String fmt(double sec) {
-        int s = (int) sec;
-        return s >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-                         : String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60);
-    }
-
-    // ---------------- resume prompt overlay (over SmartTube, playback continues) ----------------
-
-    private android.widget.LinearLayout prompt;
-    private int promptLeft;
-    private TextView promptKeep;
-    private final Runnable promptCountdown = new Runnable() {
-        @Override public void run() {
-            if (prompt == null) return;
-            if (--promptLeft <= 0) { hidePrompt(); return; }
-            promptKeep.setText("Keep watching  (" + promptLeft + ")");
-            main.postDelayed(this, 1000);
-        }
-    };
-
-    private void showResumePrompt(double ytSec, double stSec) {
-        hidePrompt();
-        float d = getResources().getDisplayMetrics().density;
-        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
-        card.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding((int) (20 * d), (int) (16 * d), (int) (20 * d), (int) (16 * d));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0xF0141210);
-        bg.setCornerRadius(18 * d);
-        bg.setStroke((int) (1.5f * d), 0xFFD4AF37);
-        card.setBackground(bg);
-
-        android.widget.ImageView logo = new android.widget.ImageView(this);
-        logo.setImageResource(R.drawable.kikohop_icon);
-        card.addView(logo, new android.widget.LinearLayout.LayoutParams((int) (52 * d), (int) (52 * d)));
-
-        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
-        col.setOrientation(android.widget.LinearLayout.VERTICAL);
-        col.setPadding((int) (16 * d), 0, (int) (20 * d), 0);
-        TextView t1 = new TextView(this);
-        t1.setText("YouTube left off at " + fmt(ytSec));
-        t1.setTextColor(0xFFF3E2A9);
-        t1.setTextSize(18);
-        t1.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
-        TextView t2 = new TextView(this);
-        t2.setText("You're at " + fmt(stSec) + " in SmartTube");
-        t2.setTextColor(0xFF9C978C);
-        t2.setTextSize(13);
-        col.addView(t1);
-        col.addView(t2);
-        card.addView(col);
-
-        TextView jump = promptButton("Jump to " + fmt(ytSec), d);
-        promptKeep = promptButton("Keep watching  (" + PROMPT_SECONDS + ")", d);
-        jump.setOnClickListener(v -> { hidePrompt(); seekSmartTube(ytSec); });
-        promptKeep.setOnClickListener(v -> { hidePrompt(); Status.event("async: kept SmartTube position"); });
-        android.view.View.OnKeyListener back = (v, code, ev) -> {
-            if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP) { hidePrompt(); return true; }
-            return code == android.view.KeyEvent.KEYCODE_BACK;
-        };
-        jump.setOnKeyListener(back);
-        promptKeep.setOnKeyListener(back);
-        card.addView(jump);
-        android.view.View gap = new android.view.View(this);
-        card.addView(gap, new android.widget.LinearLayout.LayoutParams((int) (10 * d), 1));
-        card.addView(promptKeep);
-
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lp.y = (int) (48 * d);
-        try {
-            ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(card, lp);
-            prompt = card;
-            jump.requestFocus();
-            promptLeft = PROMPT_SECONDS;
-            main.postDelayed(promptCountdown, 1000);
-        } catch (Exception e) {
-            Status.event("prompt failed: " + e.getMessage());
-        }
-    }
-
-    private TextView promptButton(String label, float d) {
-        TextView b = new TextView(this);
-        b.setText(label);
-        b.setTextSize(15);
-        b.setTextColor(0xFFEDEAE3);
-        b.setGravity(Gravity.CENTER);
-        b.setPadding((int) (18 * d), (int) (10 * d), (int) (18 * d), (int) (10 * d));
-        b.setFocusable(true);
-        b.setClickable(true);
-        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
-        android.graphics.drawable.GradientDrawable on = new android.graphics.drawable.GradientDrawable();
-        on.setColor(0xFFD4AF37); on.setCornerRadius(40 * d);
-        android.graphics.drawable.GradientDrawable off = new android.graphics.drawable.GradientDrawable();
-        off.setColor(0xFF221F19); off.setCornerRadius(40 * d); off.setStroke((int) d, 0xFF4A463E);
-        s.addState(new int[]{android.R.attr.state_focused}, on);
-        s.addState(new int[]{}, off);
-        b.setBackground(s);
-        b.setOnFocusChangeListener((v, f) -> ((TextView) v).setTextColor(f ? 0xFF0B0B0D : 0xFFEDEAE3));
-        return b;
-    }
-
-    private void hidePrompt() {
-        main.removeCallbacks(promptCountdown);
-        if (prompt != null) {
-            try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(prompt); } catch (Exception ignored) {}
-            prompt = null;
-        }
-    }
-
-    /** Instant seek through SmartTube's media session; falls back to reopening the video at that time. */
-    private void seekSmartTube(double sec) {
-        android.media.session.MediaController mc = MediaListener.smartTube(this);
-        if (mc != null) {
-            mc.getTransportControls().seekTo((long) (sec * 1000));
-            Status.event("async: jumped to " + fmt(sec));
-            return;
-        }
-        String pkg = smartTubePackage();
-        if (pkg == null || lastFiredId == null) return;
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=" + lastFiredId + "&t=" + (int) sec + "s"));
-        i.setPackage(pkg);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { startActivity(i); Status.event("async: reopened at " + fmt(sec)); } catch (Exception ignored) {}
     }
 
     // ---------------- cover: black screen + mute while switching ----------------

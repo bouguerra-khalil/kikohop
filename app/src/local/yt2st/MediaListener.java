@@ -11,8 +11,8 @@ import android.service.notification.NotificationListenerService;
 import java.util.List;
 
 /**
- * Exists only so Android lets KikoHop see media sessions: SmartTube's playback position and a
- * seek control for the async "jump to YouTube's position" prompt. No notification content is read.
+ * Exists only so Android lets KikoHop see media sessions: SmartTube's playback state, video ID and
+ * position, used by "When video ends". No notification content is read.
  * Enabled with: adb shell cmd notification allow_listener local.yt2st/local.yt2st.MediaListener 0
  */
 public class MediaListener extends NotificationListenerService {
