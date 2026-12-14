@@ -110,6 +110,7 @@ Open **KikoHop** from the apps list to see its status and change settings. The *
 | **When video ends** | What happens when a video KikoHop opened in SmartTube finishes. Press to cycle through the modes below. | Off |
 | **Pre-warm SmartTube** | Starts SmartTube's app process in the background about 12 seconds after boot, and again when you open YouTube (at most every 10 minutes), so the first hop does not wait for SmartTube to cold-start. Nothing is shown on screen. | On |
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
+| **Show video on hopping screen** | Shows the selected video's thumbnail, title and channel on the hopping screen. KikoHop fetches them from YouTube (`i.ytimg.com` and YouTube's public oEmbed endpoint); the screen never waits for them. Off shows the plain KikoHop logo screen. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
 
 Resume modes:

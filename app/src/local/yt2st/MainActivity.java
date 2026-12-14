@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private StatusCard cSelfAdb;   // self-ADB
     private EditText adbCode;      // self-ADB pairing code
     private SwitchRow sRedirect, sResume, sEnd, sPrewarm, sCover, sUntilPlay, sAutoUpd, sMute;
+    private SwitchRow sCoverVideo;   // hopping screen: thumbnail + title
     private TextView wifiAction;
     private TextView pairGrabView;   // pairing-code grab result (PairingCodeGrabber)
     private EditText code;
@@ -122,6 +123,8 @@ public class MainActivity extends Activity {
                 () -> Prewarm.setEnabled(this, !Prewarm.enabled(this)));
         sCover = new SwitchRow(right, "Black screen while hopping", "Hide YouTube's player during the switch",
                 () -> Status.setCoverEnabled(this, !Status.coverEnabled(this)));
+        sCoverVideo = new SwitchRow(right, "Show video on hopping screen", "Thumbnail and title of the video while it opens",
+                () -> Status.setCoverShowVideo(this, !Status.coverShowVideo(this)));
         sAutoUpd = new SwitchRow(right, "Auto-update", "Install new KikoHop versions by itself when you're not watching",
                 () -> Status.setAutoUpdate(this, !Status.autoUpdate(this)));
         sUntilPlay = new SwitchRow(right, "Loading screen until video plays", "Keep KikoHop's screen up instead of SmartTube's spinner",
@@ -337,6 +340,7 @@ public class MainActivity extends Activity {
                 : "Off: KikoHop does nothing; SmartTube's own setting decides");
         sPrewarm.set(Prewarm.enabled(this));
         sCover.set(Status.coverEnabled(this));
+        sCoverVideo.set(Status.coverShowVideo(this) && Status.coverEnabled(this));
         sAutoUpd.set(Status.autoUpdate(this));
         sUntilPlay.set(Status.coverUntilPlaying(this) && Status.coverEnabled(this));
         sMute.set(Status.muteEnabled(this));
