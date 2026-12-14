@@ -43,6 +43,7 @@ import java.util.Set;
  *   adb shell am broadcast -p local.yt2st -a local.yt2st.UPDATE_DEBUG --es installed_version 1.9
  *   adb shell am broadcast -p local.yt2st -a local.yt2st.UPDATE_DEBUG --es api_url https://api.github.com/repos/OWNER/REPO/releases/tags/vX
  *   adb shell am broadcast -p local.yt2st -a local.yt2st.UPDATE_DEBUG --ez clear true
+ * Also (LogAccessGuard): --el guard_cooldown_s 60 shortens the 30 min prompt cool-down (0 = default).
  * Overrides live in memory only (gone after the app restarts, e.g. after an install).
  */
 public final class Updater {
@@ -501,6 +502,12 @@ public final class Updater {
             if (i.getBooleanExtra("clear", false)) { debugInstalledVersion = null; debugApiUrl = null; }
             if (i.hasExtra("installed_version")) debugInstalledVersion = emptyToNull(i.getStringExtra("installed_version"));
             if (i.hasExtra("api_url")) debugApiUrl = emptyToNull(i.getStringExtra("api_url"));
+            if (i.hasExtra("guard_cooldown_s")) {
+                long s = i.getLongExtra("guard_cooldown_s", 0);
+                LogAccessGuard.coolDownMs = s <= 0 ? LogAccessGuard.COOL_DOWN_MS : Math.max(10, s) * 1000;
+                Status.event("guard debug: prompt cool-down " + LogAccessGuard.coolDownMs / 1000 + " s");
+                if (!i.hasExtra("check")) return;
+            }
             Status.event("update debug: installed=" + (debugInstalledVersion == null ? "(real)" : debugInstalledVersion)
                     + " api=" + (debugApiUrl == null ? "(default)" : debugApiUrl));
             if (i.getBooleanExtra("check", true)) checkNow(c, true);
