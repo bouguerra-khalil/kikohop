@@ -15,13 +15,19 @@ Browse in the official YouTube app on your Android TV, and when you select a vid
 
 1. Install **Downloader** (by AFTVnews) from the Google Play Store on the TV.
 2. Allow it to install apps: **Settings → Apps → Security & restrictions → Unknown sources → Downloader**.
-3. In Downloader, enter this URL. It always points at the newest release:
+3. In Downloader, open the latest release page. It always shows the newest version:
+
+   ```
+   https://github.com/bouguerra-khalil/kikohop/releases/latest
+   ```
+
+   Select **KikoHop.apk** under *Assets* to download it.
+
+   To skip the page, enter the direct APK link instead (it also always points at the newest release):
 
    ```
    https://github.com/bouguerra-khalil/kikohop/releases/latest/download/KikoHop.apk
    ```
-
-   Typing a long URL with a remote is slow. You can create a short numeric code for it at [aftv.news](https://aftv.news) and enter that code in Downloader instead.
 
 4. Install the APK when Downloader asks. Running the same steps again later installs an update over the existing app; your settings are kept.
 
