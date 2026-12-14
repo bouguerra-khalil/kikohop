@@ -188,6 +188,12 @@ final class EndOfVideo {
         detach();
         if (hoppedId == null || !armed) return;
         if (sawPlaying && nearEnd()) { ended("SmartTube closed its player at the end"); return; }
+        // Freeze the position: no session means no playback, so it must not keep extrapolating.
+        if (lastState != null) {
+            double pos = MediaListener.positionSec(lastState);
+            lastState = new PlaybackState.Builder(lastState)
+                    .setState(PlaybackState.STATE_PAUSED, pos < 0 ? 0 : (long) (pos * 1000), 0f).build();
+        }
         // Closed mid-video (Back, or SmartTube restarting its player): wait briefly for a new session.
         main.removeCallbacks(reattachTimeout);
         main.postDelayed(reattachTimeout, REATTACH_MS);
