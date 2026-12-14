@@ -101,7 +101,9 @@ From then on, no prompt and no computer are needed after a reboot. Notes:
 
 ## Settings
 
-Open **KikoHop** from the apps list to see its status and change settings. The **Hops** card counts hops today (reset at midnight) and in total, plus "ads skipped (est.)": one per hop, an estimate rather than a count of ads YouTube would really have shown.
+Open **KikoHop** from the apps list to see its status and change settings. The **Hops** card counts hops today (reset at midnight) and in total, plus "ads skipped (est.)": one per hop, an estimate rather than a count of ads YouTube would really have shown. With **Count YouTube ad breaks** on, it shows the ad breaks YouTube announced for the hopped videos instead (see below), plus how many hops could not be checked.
+
+The **Hops** card also shows hop speed over the last 50 hops: `Speed: avg 2.9 s · best 2.3 s · last 3.1 s (click → first frame)`, measured from the moment KikoHop sees the selection to the moment SmartTube reports the video playing. The first-frame time needs the notification-listener grant above; without it only the time until SmartTube opens is shown. Each hop also adds a `speed …` line to the recent activity.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -111,11 +113,14 @@ Open **KikoHop** from the apps list to see its status and change settings. The *
 | **Pre-warm SmartTube** | Starts SmartTube's app process in the background about 12 seconds after boot, and again when you open YouTube (at most every 10 minutes), so the first hop does not wait for SmartTube to cold-start. Nothing is shown on screen. | On |
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
+| **Count YouTube ad breaks** | About 8 seconds after each hop, asks YouTube which ad breaks the video announces and adds them to the Hops card. This **sends the video ID to YouTube** (the public watch page, no account, no cookies), once per video per day. | Off |
 
 Resume modes:
 
 - **Off** (instant): SmartTube opens immediately and resumes from its own saved position.
 - **Wait**: waits about 2 seconds for YouTube's saved position, then opens SmartTube there. Needs the linked YouTube remote.
+
+Count YouTube ad breaks: without an account, YouTube only announces the **pre-roll** slot of a video (one break for videos that carry ads, none for videos that don't). Mid-roll breaks are requested by YouTube's player during playback and are never visible beforehand, so the count is a lower bound of the breaks YouTube would have played, not an exact number. If the check fails (offline, consent page, bot check), the hop is listed as "not checked" and KikoHop pauses the checks for a while instead of retrying.
 
 When video ends:
 

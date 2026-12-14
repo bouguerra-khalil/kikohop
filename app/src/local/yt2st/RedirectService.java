@@ -112,12 +112,15 @@ public class RedirectService extends AccessibilityService
 
     // ---------------- sources (called from worker threads) ----------------
 
+    // "at" = when the selection reached KikoHop (speed stats, HopTiming.java)
     @Override public void onLogVideo(String videoId, int startSec) {
-        main.post(() -> fromLog(videoId, startSec));
+        long at = android.os.SystemClock.elapsedRealtime();
+        main.post(() -> fromLog(videoId, startSec, at));
     }
 
     @Override public void onLoungeVideo(String videoId, double currentTime, int state) {
-        main.post(() -> fromLounge(videoId, currentTime, state));
+        long at = android.os.SystemClock.elapsedRealtime();
+        main.post(() -> fromLounge(videoId, currentTime, state, at));
     }
 
     // ---------------- dispatcher (main thread) ----------------
@@ -139,8 +142,9 @@ public class RedirectService extends AccessibilityService
         return fg.equals("?") || fg.equals(YT_PKG);
     }
 
-    private void fromLog(String id, int startSec) {
+    private void fromLog(String id, int startSec, long at) {
         if (!Status.enabled(this) || recentlyFired(id) || id.equals(pendingId)) return;
+        HopTiming.selected(id, at);
         Status.event("log: selected " + id);
         showCover();
         if (startSec > 0) { fire(id, startSec, "log"); return; }
@@ -165,7 +169,7 @@ public class RedirectService extends AccessibilityService
     /** Snapshot = token refresh (rarely) + bind + first events; YouTube needs ~1-2 s to report the position. */
     private static final long SNAPSHOT_WAIT_MS = 3000;
 
-    private void fromLounge(String id, double t, int state) {
+    private void fromLounge(String id, double t, int state, long at) {
         if (!Status.enabled(this) || recentlyFired(id)) return;
         if (id.equals(pendingId)) {
             if (t > bestTime) bestTime = t;
@@ -177,6 +181,7 @@ public class RedirectService extends AccessibilityService
         }
         // The log did not report this video (e.g. log access lost): Lounge alone triggers.
         if (!youtubeInFront()) return;
+        HopTiming.selected(id, at);
         Status.event("lounge: playing " + id + " @" + (int) t + "s (state " + state + ")");
         showCover();
         startPending(id, "lounge", LOUNGE_WAIT_MS);
@@ -232,6 +237,8 @@ public class RedirectService extends AccessibilityService
             Status.lastRedirectAt = lastFiredAt;
             Status.event("→ SmartTube " + id + (t > 0 ? " from " + t + "s" : "") + " [" + via + "]");
             Stats.recordHop(this);
+            HopTiming.opened(this, id, main);   // speed stats
+            AdBreaks.onHop(this, id);           // background ad-break count (if enabled)
             if (endOfVideo != null) endOfVideo.onHop(id);
         } catch (Exception e) {
             Status.event("failed to open SmartTube: " + e.getMessage());
@@ -264,6 +271,7 @@ public class RedirectService extends AccessibilityService
             android.media.session.MediaController mc = MediaListener.smartTube(RedirectService.this);
             if (Boolean.FALSE.equals(Status.mediaAccess)) { hideCover(); return; }   // no access: old behaviour
             if (mc != null && MediaListener.isPlaying(mc) && hoppedVideoShown(mc)) {
+                HopTiming.playing(mc);   // speed stats: first frame
                 long ms = android.os.SystemClock.elapsedRealtime() - playbackWaitStart;
                 Status.event("video playing in SmartTube (" + ms + " ms after it opened)");
                 main.postDelayed(RedirectService.this::hideCover, 120);   // let the first frame reach the screen
