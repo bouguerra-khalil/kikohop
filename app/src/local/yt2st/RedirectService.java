@@ -59,6 +59,7 @@ public class RedirectService extends AccessibilityService
         lounge = new LoungeClient(this, this);
         lounge.start();
         endOfVideo = new EndOfVideo(this, main);
+        Prewarm.afterServiceStart(this, main);
         // After a reboot no log source exists: show the status screen once so Android's
         // log-access prompt can appear (one click restores Shorts-friendly mode).
         main.postDelayed(() -> {
@@ -84,6 +85,7 @@ public class RedirectService extends AccessibilityService
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getPackageName() != null) {
             String pkg = e.getPackageName().toString();
             if (!pkg.equals(getPackageName()) && !pkg.equals("com.android.systemui")) Status.foregroundPkg = pkg;
+            if (pkg.equals(YT_PKG)) Prewarm.onYouTubeInFront(this);
             if ((coverShown || mutedByUs) && isSmartTube(pkg)) main.postDelayed(this::hideCover, 250);
         }
     }

@@ -79,6 +79,7 @@ Open **KikoHop** from the apps list to see its status and change settings.
 | **Hop to SmartTube** | Master switch. Off leaves videos in YouTube. | On |
 | **Resume from YouTube** | Where SmartTube starts the video. Press to switch between the modes below. | Off |
 | **When video ends** | What happens when a video KikoHop opened in SmartTube finishes. Press to cycle through the modes below. | Off |
+| **Pre-warm SmartTube** | Starts SmartTube's app process in the background about 12 seconds after boot, and again when you open YouTube (at most every 10 minutes), so the first hop does not wait for SmartTube to cold-start. Nothing is shown on screen. | On |
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
 
