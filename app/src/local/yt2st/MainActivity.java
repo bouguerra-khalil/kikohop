@@ -204,8 +204,7 @@ public class MainActivity extends Activity {
         Status.event("self-ADB: pairing…");
         new Thread(() -> {
             try {
-                String guid = SelfAdb.pair(this, input);
-                Status.event("self-ADB: paired with " + guid);
+                SelfAdb.pair(this, input);
                 h.post(() -> { adbCode.setText(""); render(); });
             } catch (Exception e) {
                 Status.event("self-ADB: pairing failed: " + e.getMessage());

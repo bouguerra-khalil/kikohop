@@ -211,15 +211,27 @@ final class SelfAdb extends Thread {
     static String pair(Context c, String input) throws Exception {
         String[] parts = input.trim().split("[^0-9]+");
         String code = parts.length > 0 ? parts[0] : "";
-        if (code.length() != 6) throw new IllegalArgumentException("enter the 6-digit pairing code");
         int port = parts.length > 1 && !parts[1].isEmpty() ? Integer.parseInt(parts[1]) : 0;
+        return pair(c, code, "127.0.0.1", port);
+    }
+
+    /**
+     * Pairs KikoHop with this TV's adbd (blocking, network: call off the main thread).
+     * @param code the 6-digit code shown in "Pair device with pairing code"
+     * @param host the TV's own address as shown in that dialog, or "127.0.0.1" (null = loopback)
+     * @param port the pairing port shown in that dialog; 0 = find it over mDNS
+     * @return adbd's GUID on success; throws with a readable message otherwise
+     */
+    static String pair(Context c, String code, String host, int port) throws Exception {
+        if (code == null || !code.matches("\\d{6}")) throw new IllegalArgumentException("enter the 6-digit pairing code");
         String why = ensureWirelessDebugging(c);
         if (why != null) throw new IllegalStateException(why);
         if (port <= 0) port = discover(c, PAIRING_TYPE, 8000);
-        if (port <= 0) throw new IllegalStateException("pairing service not found: keep the \"Pair device with pairing code\" dialog open (leave it with Home, not Back)");
+        if (port <= 0) throw new IllegalStateException("pairing service not found: the \"Pair device with pairing code\" dialog must stay open");
         AdbKey key = AdbKey.loadOrCreate(keyDir(c));
-        String guid = AdbPairing.pair(key, "127.0.0.1", port, code, deviceName());
+        String guid = AdbPairing.pair(key, host == null || host.isEmpty() ? "127.0.0.1" : host, port, code, deviceName());
         Status.prefs(c).edit().putBoolean("selfAdbPaired", true).remove("selfAdbPort").apply();
+        Status.event("self-ADB: paired with " + guid);
         poke();
         return guid;
     }
