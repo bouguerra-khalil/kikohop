@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.READ_LOGS" />
     <!-- Optional, granted over adb: lets the "Wireless debugging" button switch it on directly. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- In-app updates (Updater): install new KikoHop releases. The user allows
+         "Install unknown apps" for KikoHop once. The second permission lets Android 12+ skip the
+         confirmation when KikoHop updates itself (where the system allows it). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -21,6 +26,11 @@
         <package android:name="com.teamsmart.videomanager.tv" />
         <package android:name="com.liskovsoft.smarttubetv.beta" />
         <package android:name="com.google.android.youtube.tv" />
+        <!-- LogAccessGuard: recognise the home screen (a safe moment for the log-access prompt). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application
@@ -49,6 +59,21 @@
             <intent-filter>
                 <action android:name="local.yt2st.VIDEO" />
                 <action android:name="local.yt2st.HEARTBEAT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- In-app updates: PackageInstaller session results (sent only through our own PendingIntent). -->
+        <receiver
+            android:name=".Updater$InstallReceiver"
+            android:exported="false" />
+
+        <!-- In-app updates test hook over adb (see Updater). DUMP = only shell/system may send. -->
+        <receiver
+            android:name=".Updater$DebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="local.yt2st.UPDATE_DEBUG" />
             </intent-filter>
         </receiver>
 
