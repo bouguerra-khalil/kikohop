@@ -669,7 +669,7 @@ public class MainActivity extends Activity {
                 String result;
                 boolean bringToFront = true;
                 try {
-                    result = selfAdbPair(app, code, port);
+                    result = SelfAdb.pair(app, code, host, port);
                     if (result == null) {
                         // No self-ADB client in this build: leave the code on screen for manual use.
                         setGrabLine("Pairing code " + code + "  ·  " + where + "  (self-ADB pairing not in this build)");
@@ -698,28 +698,6 @@ public class MainActivity extends Activity {
             if (l != null && (l.startsWith("Paired") || l.startsWith("Pairing"))) return;
             setGrabLine("Pairing code not read: " + status);
         }
-    }
-
-    /**
-     * Hands the code to KikoHop's own adb client. Returns the paired device GUID, or null when this
-     * build has no self-ADB client. Throws when pairing fails.
-     *
-     * INTEGRATION: assumes feat/selfadb's {@code static String SelfAdb.pair(Context c, String input)}
-     * with input "CODE PORT" (it pairs against 127.0.0.1:PORT and finds the port over mDNS when only
-     * "CODE" is given). Called by reflection so this branch builds before self-ADB is merged; once
-     * it is on main, replace the body with:
-     *     return SelfAdb.pair(c, port > 0 ? code + " " + port : code);
-     */
-    static String selfAdbPair(android.content.Context c, String code, int port) throws Exception {
-        java.lang.reflect.Method m;
-        try {
-            m = Class.forName("local.yt2st.SelfAdb").getDeclaredMethod("pair", android.content.Context.class, String.class);
-        } catch (ClassNotFoundException | NoSuchMethodException e) {
-            return null;
-        }
-        m.setAccessible(true);
-        Object guid = m.invoke(null, c, port > 0 ? code + " " + port : code);
-        return guid == null ? "TV" : guid.toString();
     }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
