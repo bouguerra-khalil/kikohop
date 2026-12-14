@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     private SwitchRow sRedirect, sResume, sCover, sMute;
     private TextView wifiAction;
     private EditText code;
+    // slow-mode banner (LogAccessGuard)
+    private TextView slowBanner;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() { render(); h.postDelayed(this, 500); }
@@ -73,6 +75,16 @@ public class MainActivity extends Activity {
         header.addView(refreshBtn);
         root.addView(header);
         root.addView(goldRule(), lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(1), 0, dp(18), 0, dp(18)));
+
+        // ---------- slow-mode banner (no log source) ----------
+        slowBanner = text("", 16, BG, Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        slowBanner.setPadding(dp(20), dp(12), dp(20), dp(12));
+        slowBanner.setFocusable(true);
+        slowBanner.setClickable(true);
+        slowBanner.setBackground(focusable(AMBER, 0xFFF2C76E, 14));
+        slowBanner.setOnClickListener(v -> askForLogAccess());
+        slowBanner.setVisibility(View.GONE);
+        root.addView(slowBanner, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(8)));
 
         // ---------- body: status | settings ----------
         LinearLayout body = horizontal();
@@ -143,10 +155,19 @@ public class MainActivity extends Activity {
         if (openedAtBoot) h.postDelayed(closeWhenApproved, 3000);
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handlePairExtra(i); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        handlePairExtra(i);
+        // Brought back by LogAccessGuard while already open: also close once a log source is back.
+        if (i != null && i.getBooleanExtra("boot", false) && !openedAtBoot) {
+            openedAtBoot = true;
+            h.postDelayed(closeWhenApproved, 3000);
+        }
+    }
 
     @Override protected void onResume() {
         super.onResume();
+        LogAccessGuard.screenInFront = true;
         h.post(refresh);
         // No log source yet: restart the in-app reader while this screen is in front, so Android
         // shows its "allow access to device logs" prompt (it is refused silently in the background).
@@ -158,7 +179,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onPause() { super.onPause(); h.removeCallbacks(refresh); }
+    @Override protected void onPause() { super.onPause(); LogAccessGuard.screenInFront = false; h.removeCallbacks(refresh); }
 
     private static long lastConsentRequest;
 
@@ -210,7 +231,8 @@ public class MainActivity extends Activity {
 
         if (Status.logApproved) cDetect.set(GREEN, "Log reader active — instant hop, Shorts stay in YouTube");
         else if (Status.relayAlive()) cDetect.set(GREEN, "adb relay active (heartbeat " + Status.ago(Status.relayLastSeen) + ")");
-        else cDetect.set(AMBER, "Waiting for \"Allow one-time access\" — using the slower fallback");
+        else cDetect.set(AMBER, LogAccessGuard.describe());
+        renderSlowBanner(on, logOk);
 
         String ls = Status.loungeState;
         boolean paired = LoungeClient.isPaired(this);
@@ -241,6 +263,34 @@ public class MainActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < Math.min(lines.length, 7); i++) sb.append(lines[i]).append('\n');
         events.setText(sb.length() == 0 ? "Nothing yet" : sb.toString().trim());
+    }
+
+    // ---------------- slow mode (LogAccessGuard) ----------------
+
+    private static final long CONSENT_BLOCK_MS = 60_000;   // Android refuses a new prompt for ~1 min
+
+    private void renderSlowBanner(boolean on, boolean logOk) {
+        int st = LogAccessGuard.state;
+        boolean show = Status.serviceRunning && on && !logOk
+                && st != LogAccessGuard.NO_PERMISSION && st != LogAccessGuard.PAUSED;
+        slowBanner.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        boolean asked = System.currentTimeMillis() - LogWatcher.lastStartAt < CONSENT_BLOCK_MS;
+        slowBanner.setText(asked
+                ? "KikoHop is in slow mode — press Allow on the prompt (\"Allow one-time access\")"
+                : "KikoHop is in slow mode — press here, then Allow on Android's prompt");
+    }
+
+    private void askForLogAccess() {
+        long wait = CONSENT_BLOCK_MS - (System.currentTimeMillis() - LogWatcher.lastStartAt);
+        if (wait > 0) {
+            android.widget.Toast.makeText(this, "Android can ask again in " + (wait / 1000 + 1) + " s",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Status.event("asking Android for log access");
+        LogWatcher.restartForConsent();
+        render();
     }
 
     private void setBadge(String t, int color) {

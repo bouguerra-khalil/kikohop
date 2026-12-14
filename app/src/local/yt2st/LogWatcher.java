@@ -2,6 +2,7 @@ package local.yt2st;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Build;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -48,12 +49,30 @@ final class LogWatcher extends Thread {
         if (p != null) p.destroy();
     }
 
+    /**
+     * Android 11/12 have no consent dialog: there a restart from the background works. Used by
+     * LogAccessGuard's retries; never call it on Android 13+ (see {@link #armed}).
+     */
+    static void restartInBackground() {
+        LogWatcher w = current;
+        if (w == null || Status.logApproved || Build.VERSION.SDK_INT >= 33) return;
+        w.armed = true;
+        w.interrupt();
+        w.restartRequested = true;
+        Process p = w.proc;
+        if (p != null) p.destroy();
+    }
+
+    /** When logcat was last started (LogAccessGuard: Android refuses a new consent request for ~1 min). */
+    static volatile long lastStartAt;
+
     private volatile boolean restartRequested;
     /**
-     * Do not start logcat from the background: Android refuses it silently and then also refuses
-     * a foreground retry for about a minute. Start only once the status screen asks (armed).
+     * Do not start logcat from the background on Android 13+: Android refuses it silently and then
+     * also refuses a foreground retry for about a minute. Start only once the status screen asks
+     * (armed). After a session ends (access lost), disarm again: LogAccessGuard decides when to retry.
      */
-    private volatile boolean armed;
+    private volatile boolean armed = Build.VERSION.SDK_INT < 33;
 
     void shutdown() {
         running = false;
@@ -72,14 +91,17 @@ final class LogWatcher extends Thread {
                 continue;
             }
             if (!armed) {
-                Status.logState = "idle (starts when the status screen is open)";
+                if (!Status.logState.startsWith("stopped")) Status.logState = "idle (starts when the status screen is open)";
                 sleepQuietly(60000);
                 continue;
             }
+            boolean wasApproved = false;
             try {
                 // -T 1: only new lines from now on. Cobalt lines carry the video ID; ActivityTaskManager
                 // lines (other processes) prove that Android granted log access to this session.
                 Status.logApproved = false;
+                restartRequested = false;   // a request that woke the idle wait is now served
+                lastStartAt = System.currentTimeMillis();
                 proc = Runtime.getRuntime().exec(new String[]{"logcat", "-v", "brief", "-T", "1",
                         "cobalt:I", "ActivityTaskManager:I", "ActivityManager:I", "*:S"});
                 Status.logState = "running (waiting for Android's log-access approval)";
@@ -111,6 +133,7 @@ final class LogWatcher extends Thread {
             } catch (Exception e) {
                 Status.logState = "error: " + e.getMessage();
             } finally {
+                wasApproved = Status.logApproved;
                 Status.logApproved = false;
                 Process p = proc;
                 if (p != null) p.destroy();
@@ -119,6 +142,16 @@ final class LogWatcher extends Thread {
                 restartRequested = false;
                 backoff = 2000;
                 sleepQuietly(200);
+                continue;
+            }
+            if (!running) break;
+            if (Build.VERSION.SDK_INT >= 33) {
+                // A background restart would be refused (and block the next prompt for ~1 min):
+                // stop here; LogAccessGuard retries / prompts while KikoHop is in front.
+                armed = false;
+                Status.logState = "stopped: " + (wasApproved ? "log access lost" : "logcat ended")
+                        + " (restarts when the status screen is open)";
+                if (wasApproved) Status.event("in-app log reader: access lost (logcat ended)");
                 continue;
             }
             sleepQuietly(backoff);
