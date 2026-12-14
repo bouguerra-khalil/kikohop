@@ -152,11 +152,11 @@ KikoHop tells a cast apart from a remote selection with the linked YouTube remot
 
 ## Updates
 
-KikoHop checks for a new release on GitHub about a minute after the TV starts and then at most every 12 hours. You can also press **Check for updates** on its screen. When a newer version exists, the screen shows **Update to X available — Install** (and a gold **Update** button at the top). KikoHop never interrupts what you are watching for this; it only adds a line to the recent activity.
+KikoHop updates itself automatically; this can't be switched off. It checks GitHub for a new release about a minute after the TV starts and then every 6 hours, and installs it at a quiet moment: not while SmartTube is playing, not within 2 minutes of a hop, and not while KikoHop's own screen is open. You can also press **Check for updates** on its screen to check right away.
 
-Pressing **Install** downloads `KikoHop.apk` from the latest release, checks that it is KikoHop, that it is not older than the installed version, and that it is signed with the same key as the installed app (it refuses anything else), and then hands it to Android's installer. Your settings and permissions are kept.
+Before installing, KikoHop downloads `KikoHop.apk` from the latest release and checks that it is KikoHop, that it is not older than the installed version, and that it is signed with the same key as the installed app; it refuses anything else. Your settings and permissions are kept, and KikoHop restarts by itself afterwards.
 
-The first time, Android asks you to allow KikoHop to install apps: switch KikoHop on under **Install unknown apps** (on Google TV: **Settings → Apps → Security & restrictions → Unknown sources**) and press Back; the install then continues. Depending on the Android version, Android may also ask you to confirm the update. After the update, KikoHop restarts and, on Android 13 and later, asks for log access again as after a reboot.
+Android installs the update silently once KikoHop has installed itself one time. Until then (for example right after installing with Downloader), the first update needs one-time permission: switch KikoHop on under **Install unknown apps** (on Google TV: **Settings → Apps → Security & restrictions → Unknown sources**) and press **Install** on KikoHop's screen. If Android ever asks to confirm an update, KikoHop doesn't interrupt you; it leaves the **Install** button on its screen.
 
 You can also allow it from a computer: `adb shell appops set local.yt2st REQUEST_INSTALL_PACKAGES allow`.
 

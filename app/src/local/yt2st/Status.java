@@ -90,8 +90,7 @@ final class Status {
     static String nextResumeMode(String m) { return RESUME_WAIT.equals(m) ? RESUME_OFF : RESUME_WAIT; }
     /** Black "KikoHop → SmartTube…" screen while switching (hides YouTube's player). */
     /** Install new KikoHop releases automatically (at a quiet moment) instead of waiting for "Install". */
-    static boolean autoUpdate(Context c) { return prefs(c).getBoolean("autoUpdate", true); }
-    static void setAutoUpdate(Context c, boolean on) { prefs(c).edit().putBoolean("autoUpdate", on).apply(); }
+    static boolean autoUpdate(Context c) { return true; }   // always on (no setting)
 
     static boolean coverEnabled(Context c) { return prefs(c).getBoolean("cover", true); }
 

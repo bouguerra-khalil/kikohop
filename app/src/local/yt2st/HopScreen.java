@@ -27,7 +27,7 @@ import android.widget.TextView;
 /**
  * Builds the hopping screen ("cover") that RedirectService shows while it switches to SmartTube.
  *
- * Classic: the KH logo inside the animated gold LoadingRing, "KikoHop", "Opening in SmartTube…".
+ * Classic: the KH logo inside the animated gold LoadingRing, "KikoHop", "Opening without ads…".
  * Video ("Show video on hopping screen", default on, needs a video ID): the selected video's thumbnail
  * on a rounded card wrapped by a gold comet border (FrameRing), its blurred thumbnail as a dimmed
  * full-screen backdrop with a vignette, the title in serif gold and the channel below it.
@@ -233,7 +233,7 @@ final class HopScreen implements ThumbCache.Listener {
         col.addView(name, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         TextView tv = new TextView(c);
-        tv.setText("Opening in SmartTube…");
+        tv.setText("Opening without ads…");
         tv.setTextColor(MUTED);
         tv.setTextSize(15);
         tv.setLetterSpacing(0.08f);
@@ -276,7 +276,7 @@ final class HopScreen implements ThumbCache.Listener {
         channel.setSingleLine(true);
         channel.setEllipsize(TextUtils.TruncateAt.END);
         channel.setShadowLayer(8 * d, 0, 1 * d, 0xB0000000);
-        TextView status = text("Opening in SmartTube…", 13, MUTED,
+        TextView status = text("Opening without ads…", 13, MUTED,
                 Typeface.create("sans-serif", Typeface.NORMAL), 0.08f);
 
         int gapTitle = Math.round(8 * d), gapChannel = Math.round(8 * d), gapStatus = Math.round(18 * d);
@@ -333,7 +333,7 @@ final class HopScreen implements ThumbCache.Listener {
         metaLp.topMargin = gapTitle;
         col.addView(meta, metaLp);
 
-        // small round KH logo + "Opening in SmartTube…"
+        // small round KH logo + "Opening without ads…"
         LinearLayout statusRow = new LinearLayout(c);
         statusRow.setOrientation(LinearLayout.HORIZONTAL);
         statusRow.setGravity(Gravity.CENTER);
