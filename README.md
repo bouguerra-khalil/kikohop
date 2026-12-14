@@ -70,6 +70,8 @@ In YouTube, open **Settings → Link with TV code**, then type the code in the *
 
 About 20 seconds after the TV starts, KikoHop opens and Android asks whether it may access all device logs. Select **Allow one-time access**; KikoHop closes by itself. Android asks again after every reboot. Without it, KikoHop falls back to the YouTube remote (if linked) and is slower; while that fallback is connected, YouTube refuses to play Shorts.
 
+If log access is lost later (or you skipped the prompt), KikoHop retries on its own three times over about three and a half minutes. Android only shows its prompt while KikoHop is on screen, so on Android 13 and later these retries mostly wait for another log source to come back. If that does not happen, KikoHop opens its screen again so the prompt can appear, with a banner saying it is in slow mode. It never does this in the middle of a video: it waits until you are on the home screen or browsing in YouTube (for example after you leave SmartTube). If you ignore the prompt, KikoHop waits 30 minutes before trying again, and stops after three prompts until log access is back. The **Video detection** card shows what it is doing, and you can press the banner at any time to ask for the prompt yourself.
+
 ## Settings
 
 Open **KikoHop** from the apps list to see its status and change settings. The **Hops** card counts hops today (reset at midnight) and in total, plus "ads skipped (est.)": one per hop, an estimate rather than a count of ads YouTube would really have shown.
@@ -93,6 +95,16 @@ When video ends:
 - **Off**: KikoHop does nothing; SmartTube's own end-of-video setting decides what happens.
 - **Return**: when the video finishes, KikoHop presses Back in SmartTube so you land on the YouTube page you came from (if SmartTube is still in front after two presses, it opens YouTube instead). This also applies when SmartTube jumps to its next video at the end. Only videos that KikoHop opened are followed; if you pick another video inside SmartTube, KikoHop leaves it alone. Needs the notification-listener grant above.
 - **Autoplay**: KikoHop stays out of the way so SmartTube can continue with its next video. Whether it does depends on SmartTube's own end-of-video setting.
+
+## Updates
+
+KikoHop checks for a new release on GitHub about a minute after the TV starts and then at most every 12 hours. You can also press **Check for updates** on its screen. When a newer version exists, the screen shows **Update to X available — Install** (and a gold **Update** button at the top). KikoHop never interrupts what you are watching for this; it only adds a line to the recent activity.
+
+Pressing **Install** downloads `KikoHop.apk` from the latest release, checks that it is KikoHop, that it is not older than the installed version, and that it is signed with the same key as the installed app (it refuses anything else), and then hands it to Android's installer. Your settings and permissions are kept.
+
+The first time, Android asks you to allow KikoHop to install apps: switch KikoHop on under **Install unknown apps** (on Google TV: **Settings → Apps → Security & restrictions → Unknown sources**) and press Back; the install then continues. Depending on the Android version, Android may also ask you to confirm the update. After the update, KikoHop restarts and, on Android 13 and later, asks for log access again as after a reboot.
+
+You can also allow it from a computer: `adb shell appops set local.yt2st REQUEST_INSTALL_PACKAGES allow`.
 
 ## Tip: faster start in SmartTube
 
