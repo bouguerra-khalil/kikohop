@@ -61,6 +61,7 @@ public class RedirectService extends AccessibilityService
         // Android's log-access prompt can appear (one click restores Shorts-friendly mode).
         logGuard = new LogAccessGuard(this, main);
         logGuard.start();
+        Updater.startAutoChecks(this, main);
     }
 
     private LogAccessGuard logGuard;
@@ -71,6 +72,7 @@ public class RedirectService extends AccessibilityService
         instance = null;
         Status.serviceRunning = false;
         if (logGuard != null) logGuard.stop();
+        Updater.stopAutoChecks(main);
         if (logWatcher != null) logWatcher.shutdown();
         if (lounge != null) lounge.shutdown();
         super.onDestroy();
