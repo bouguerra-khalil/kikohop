@@ -53,7 +53,7 @@ adb shell pm grant local.yt2st android.permission.READ_LOGS
 # Optional: lets the "Wireless debugging" button in KikoHop switch it on directly.
 adb shell pm grant local.yt2st android.permission.WRITE_SECURE_SETTINGS
 
-# Optional: needed for the "Async" resume mode (reads SmartTube's playback position).
+# Optional: needed for "When video ends: Return" (reads SmartTube's playback state).
 adb shell cmd notification allow_listener local.yt2st/local.yt2st.MediaListener 0
 ```
 
@@ -63,7 +63,7 @@ These grants survive reboots and app updates. You do not need the computer again
 
 In YouTube, open **Settings → Link with TV code**, then type the code in the **TV code** field in KikoHop. The link appears in YouTube as a device named **KikoHop**. It is used to:
 
-- read YouTube's resume position (needed for the *Wait* and *Async* resume modes), and
+- read YouTube's resume position (needed for the *Wait* resume mode), and
 - detect videos when log access has not been allowed yet (slower fallback).
 
 ### 4. After each reboot (Android 13 and later)
@@ -72,12 +72,14 @@ About 20 seconds after the TV starts, KikoHop opens and Android asks whether it 
 
 ## Settings
 
-Open **KikoHop** from the apps list to see its status and change settings.
+Open **KikoHop** from the apps list to see its status and change settings. The **Hops** card counts hops today (reset at midnight) and in total, plus "ads skipped (est.)": one per hop, an estimate rather than a count of ads YouTube would really have shown.
 
 | Setting | What it does | Default |
 |---|---|---|
 | **Hop to SmartTube** | Master switch. Off leaves videos in YouTube. | On |
-| **Resume from YouTube** | Where SmartTube starts the video. Press to cycle through the modes below. | Off |
+| **Resume from YouTube** | Where SmartTube starts the video. Press to switch between the modes below. | Off |
+| **When video ends** | What happens when a video KikoHop opened in SmartTube finishes. Press to cycle through the modes below. | Off |
+| **Pre-warm SmartTube** | Starts SmartTube's app process in the background about 12 seconds after boot, and again when you open YouTube (at most every 10 minutes), so the first hop does not wait for SmartTube to cold-start. Nothing is shown on screen. | On |
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
 
@@ -85,7 +87,12 @@ Resume modes:
 
 - **Off** (instant): SmartTube opens immediately and resumes from its own saved position.
 - **Wait**: waits about 2 seconds for YouTube's saved position, then opens SmartTube there. Needs the linked YouTube remote.
-- **Async**: SmartTube opens immediately; if YouTube's saved position turns out to be 30 seconds or more away from where SmartTube started, a pop-up asks whether to jump to YouTube's position. Needs the linked YouTube remote and the notification-listener grant above.
+
+When video ends:
+
+- **Off**: KikoHop does nothing; SmartTube's own end-of-video setting decides what happens.
+- **Return**: when the video finishes, KikoHop presses Back in SmartTube so you land on the YouTube page you came from (if SmartTube is still in front after two presses, it opens YouTube instead). This also applies when SmartTube jumps to its next video at the end. Only videos that KikoHop opened are followed; if you pick another video inside SmartTube, KikoHop leaves it alone. Needs the notification-listener grant above.
+- **Autoplay**: KikoHop stays out of the way so SmartTube can continue with its next video. Whether it does depends on SmartTube's own end-of-video setting.
 
 ## Tip: faster start in SmartTube
 
