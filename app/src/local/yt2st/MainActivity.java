@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView badge, events;
     private StatusCard cService, cDetect, cLounge, cWifi, cLast;
-    private SwitchRow sRedirect, sResume, sEnd, sCover, sMute;
+    private SwitchRow sRedirect, sResume, sEnd, sPrewarm, sCover, sMute;
     private TextView wifiAction;
     private EditText code;
 
@@ -97,6 +97,8 @@ public class MainActivity extends Activity {
                 () -> Status.setResumeMode(this, Status.nextResumeMode(Status.resumeMode(this))));
         sEnd = new SwitchRow(right, "When video ends", "",
                 () -> EndOfVideo.setMode(this, EndOfVideo.next(EndOfVideo.mode(this))));
+        sPrewarm = new SwitchRow(right, "Pre-warm SmartTube", "Start SmartTube in the background (nothing shown) so hops open faster",
+                () -> Prewarm.setEnabled(this, !Prewarm.enabled(this)));
         sCover = new SwitchRow(right, "Black screen while hopping", "Hide YouTube's player during the switch",
                 () -> Status.setCoverEnabled(this, !Status.coverEnabled(this)));
         sMute = new SwitchRow(right, "Mute while hopping", "Silence YouTube's player or ad during the switch",
@@ -240,6 +242,7 @@ public class MainActivity extends Activity {
                 EndOfVideo.RETURN.equals(em) ? (noMedia ? "Needs notification access (see README)" : "Go back to YouTube when SmartTube's video finishes")
                 : EndOfVideo.AUTOPLAY.equals(em) ? "Stay in SmartTube; it plays its next video (SmartTube's own setting)"
                 : "Off: KikoHop does nothing; SmartTube's own setting decides");
+        sPrewarm.set(Prewarm.enabled(this));
         sCover.set(Status.coverEnabled(this));
         sMute.set(Status.muteEnabled(this));
 
