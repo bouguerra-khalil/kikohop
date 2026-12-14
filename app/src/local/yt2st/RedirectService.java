@@ -461,11 +461,11 @@ public class RedirectService extends AccessibilityService
         return Status.foregroundPkg;
     }
 
-    private static final long LEAVE_CHECK_MS = 1000;
+    private static final long LEAVE_CHECK_MS = 2500;   // YouTube can take ~1.5 s when it cold-starts
 
     /**
      * Safety net, off the critical path: YouTube logs a navigation when Back leaves its watch page.
-     * If none arrives within 1 s (Back was ignored), pause YouTube's player through its media session
+     * If none arrives within 2.5 s (Back was ignored), pause YouTube's player through its media session
      * so it doesn't keep playing (often an ad) behind SmartTube.
      */
     private void watchLeftWatch(long backAt) {
@@ -536,8 +536,9 @@ public class RedirectService extends AccessibilityService
             if (!coverShown) return;
             android.media.session.MediaController mc = MediaListener.smartTube(RedirectService.this);
             if (Boolean.FALSE.equals(Status.mediaAccess)) { hideCover(); return; }   // no access: old behaviour
-            // stQueue.busy(): KikoHop is still adding the playlist to SmartTube's queue (its player may restart).
-            if (mc != null && MediaListener.isPlaying(mc) && hoppedVideoShown(mc) && (stQueue == null || !stQueue.busy())) {
+            // Measured on the TV: adding the playlist to SmartTube's queue does not restart its player,
+            // so the screen drops at the first frame even while queuing continues.
+            if (mc != null && MediaListener.isPlaying(mc) && hoppedVideoShown(mc)) {
                 HopTiming.playing(mc);   // speed stats: first frame
                 long ms = android.os.SystemClock.elapsedRealtime() - playbackWaitStart;
                 Status.event("video playing in SmartTube (" + ms + " ms after it opened)");

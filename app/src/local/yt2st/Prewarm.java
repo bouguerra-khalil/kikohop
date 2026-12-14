@@ -32,7 +32,7 @@ final class Prewarm {
     /** Delay after the service starts (boot is busy; the log-access screen opens at ~20 s). */
     private static final long START_DELAY_MS = 12_000;
     /** Minimum time between two warm-ups triggered by YouTube coming to the front. */
-    private static final long REWARM_MIN_MS = 10 * 60_000;
+    private static final long REWARM_MIN_MS = 20_000;   // a warm-up costs ~10 ms when SmartTube already runs
     /** Warm-ups slower than this had to start SmartTube's process; quicker ones found it running. */
     private static final long COLD_MS = 250;
 
