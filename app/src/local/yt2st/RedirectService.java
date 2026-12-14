@@ -434,9 +434,62 @@ public class RedirectService extends AccessibilityService
         String url = "https://www.youtube.com/watch?v=" + id + (t > 0 ? "&t=" + t + "s" : "");
 
         // 1) Leave YouTube's watch page so its player stops and Back later lands on the browse page.
-        if (Status.foregroundPkg.equals(YT_PKG) || Status.foregroundPkg.equals("?")) {
+        String front = frontPackage();
+        if (front.equals(YT_PKG) || front.equals("?")) {
+            long backAt = android.os.SystemClock.elapsedRealtime();
             performGlobalAction(GLOBAL_ACTION_BACK);
+            openSmartTube(id, pkg, url, t, via);          // no waiting: SmartTube opens right away
+            if (Status.logRouteAvailable()) watchLeftWatch(backAt);
+            return;
         }
+        Status.event("not pressing Back: front app is " + front);
+        openSmartTube(id, pkg, url, t, via);
+    }
+
+    /**
+     * The app really in front, read from the active window (needs canRetrieveWindowContent, which
+     * KikoHop has); falls back to the last window-state event, which can be stale.
+     */
+    private String frontPackage() {
+        try {
+            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null && root.getPackageName() != null) {
+                String p = root.getPackageName().toString();
+                if (!p.equals(getPackageName()) && !p.equals("com.android.systemui")) { Status.foregroundPkg = p; return p; }
+            }
+        } catch (Exception ignored) {}
+        return Status.foregroundPkg;
+    }
+
+    private static final long LEAVE_CHECK_MS = 1000;
+
+    /**
+     * Safety net, off the critical path: YouTube logs a navigation when Back leaves its watch page.
+     * If none arrives within 1 s (Back was ignored), pause YouTube's player through its media session
+     * so it doesn't keep playing (often an ad) behind SmartTube.
+     */
+    private void watchLeftWatch(long backAt) {
+        main.postDelayed(() -> {
+            if (Status.ytOtherNavAt > backAt) return;                 // left the watch page: fine
+            try {
+                android.media.session.MediaSessionManager m = (android.media.session.MediaSessionManager)
+                        getSystemService(MEDIA_SESSION_SERVICE);
+                for (android.media.session.MediaController mc : m.getActiveSessions(
+                        new android.content.ComponentName(this, MediaListener.class))) {
+                    if (YT_PKG.equals(mc.getPackageName())) {
+                        mc.getTransportControls().pause();
+                        Status.event("YouTube stayed on its watch page; paused its player behind SmartTube");
+                        return;
+                    }
+                }
+                Status.event("YouTube stayed on its watch page (no player to pause)");
+            } catch (Exception e) {
+                Status.event("YouTube stayed on its watch page; could not pause it: " + e.getMessage());
+            }
+        }, LEAVE_CHECK_MS);
+    }
+
+    private void openSmartTube(String id, String pkg, String url, int t, String via) {
         // 2) Open SmartTube on the same video.
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         i.setPackage(pkg);
@@ -468,6 +521,7 @@ public class RedirectService extends AccessibilityService
     /** adb preview of the hopping screen (RelayReceiver, DUMP-protected); videoId may be null. */
     void previewCover(long ms, String videoId) {
         main.post(() -> {
+            smartTubeSeenSinceHop = false;   // a preview is not a hop: don't let a stale flag hide it
             showCover(videoId);
             main.removeCallbacks(coverTimeout);
             main.postDelayed(coverTimeout, ms);

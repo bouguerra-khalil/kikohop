@@ -38,6 +38,9 @@ final class Status {
     // Media-session access (SmartTube's playback state, used by "When video ends")
     static volatile Boolean mediaAccess = null;
 
+    // YouTube navigations seen in its log (elapsedRealtime): used to confirm KikoHop's Back left the watch page.
+    static volatile long ytWatchNavAt = 0, ytOtherNavAt = 0;
+
     // Lounge remote
     static volatile String loungeState = "not started";
     static volatile long loungeLastEventAt = 0;

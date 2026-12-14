@@ -58,11 +58,13 @@ final class WatchUrl {
         if (!m.find()) {
             Matcher a = ANY_NAV.matcher(line);
             if (a.find()) {
+                Status.ytOtherNavAt = android.os.SystemClock.elapsedRealtime();   // left a watch page
                 String markers = castMarkers(parseQuery(a.group(1).replace('#', '&').replaceFirst("^[^?&]*[?&]?", "")));
                 if (markers != null) CastSignals.noteLaunchMarkers(markers);
             }
             return null;
         }
+        Status.ytWatchNavAt = android.os.SystemClock.elapsedRealtime();
         Map<String, String> p = new LinkedHashMap<>();
         if (m.group(1) != null) p.putAll(parseQuery(m.group(1)));
         p.putAll(parseQuery(m.group(2)));
