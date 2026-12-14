@@ -1,0 +1,20 @@
+# Build output and release artifacts
+app/build/
+dist/
+*.apk
+*.idsig
+
+# Signing keys and secrets (the key lives outside the repo)
+*.jks
+*.keystore
+
+# Local dev/test material (not published)
+relay/
+prototype/
+lounge/
+shots/
+shot.sh
+measure_st.sh
+README.internal.md
+
+.DS_Store
