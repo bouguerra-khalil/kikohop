@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private StatusCard cSelfAdb;   // self-ADB
     private EditText adbCode;      // self-ADB pairing code
     private SwitchRow sRedirect, sResume, sEnd, sPrewarm, sCover, sUntilPlay, sAutoUpd, sMute;
+    private SwitchRow sKeepPl, sCast;   // playlists / casting from phone
     private TextView wifiAction;
     private TextView pairGrabView;   // pairing-code grab result (PairingCodeGrabber)
     private EditText code;
@@ -118,6 +119,10 @@ public class MainActivity extends Activity {
                 () -> Status.setResumeMode(this, Status.nextResumeMode(Status.resumeMode(this))));
         sEnd = new SwitchRow(right, "When video ends", "",
                 () -> EndOfVideo.setMode(this, EndOfVideo.next(EndOfVideo.mode(this))));
+        sKeepPl = new SwitchRow(right, "Keep playlists", "",
+                () -> PlaylistQueue.setKeepPlaylists(this, !PlaylistQueue.keepPlaylists(this)));
+        sCast = new SwitchRow(right, "Casting from phone", "",
+                () -> CastSignals.setMode(this, CastSignals.next(CastSignals.mode(this))));
         sPrewarm = new SwitchRow(right, "Pre-warm SmartTube", "Start SmartTube in the background (nothing shown) so hops open faster",
                 () -> Prewarm.setEnabled(this, !Prewarm.enabled(this)));
         sCover = new SwitchRow(right, "Black screen while hopping", "Hide YouTube's player during the switch",
@@ -335,6 +340,16 @@ public class MainActivity extends Activity {
                 EndOfVideo.RETURN.equals(em) ? (noMedia ? "Needs notification access (see README)" : "Go back to YouTube when SmartTube's video finishes")
                 : EndOfVideo.AUTOPLAY.equals(em) ? "Stay in SmartTube; it plays its next video (SmartTube's own setting)"
                 : "Off: KikoHop does nothing; SmartTube's own setting decides");
+        // playlists / casting from phone (PlaylistQueue, CastSignals)
+        boolean kp = PlaylistQueue.keepPlaylists(this);
+        sKeepPl.setLabel(kp ? "ON" : "OFF", kp, !kp ? "Off: only the selected video goes to SmartTube"
+                : noMedia ? "Needs notification access (see README)"
+                : "Queue the rest of a playlist or mix in SmartTube");
+        String cm = CastSignals.mode(this);
+        sCast.setLabel(CastSignals.label(cm), !CastSignals.HOP.equals(cm),
+                CastSignals.KEEP.equals(cm) ? "Videos cast from a phone stay in YouTube (cast keeps working)"
+                : CastSignals.QUEUE.equals(cm) ? "Cast videos hop with the phone's queue (the cast session ends)"
+                : "Cast videos hop like any other (the cast session ends)");
         sPrewarm.set(Prewarm.enabled(this));
         sCover.set(Status.coverEnabled(this));
         sAutoUpd.set(Status.autoUpdate(this));

@@ -108,6 +108,8 @@ Open **KikoHop** from the apps list to see its status and change settings. The *
 | **Hop to SmartTube** | Master switch. Off leaves videos in YouTube. | On |
 | **Resume from YouTube** | Where SmartTube starts the video. Press to switch between the modes below. | Off |
 | **When video ends** | What happens when a video KikoHop opened in SmartTube finishes. Press to cycle through the modes below. | Off |
+| **Keep playlists** | When you start a video from a playlist or a mix, KikoHop adds the next videos of that list to SmartTube's queue, so SmartTube plays them in order. See [Playlists](#playlists). | On |
+| **Casting from phone** | What happens to a video cast from the YouTube phone app to the TV. Press to cycle through the modes below. See [Casting from a phone](#casting-from-a-phone). | Hop |
 | **Pre-warm SmartTube** | Starts SmartTube's app process in the background about 12 seconds after boot, and again when you open YouTube (at most every 10 minutes), so the first hop does not wait for SmartTube to cold-start. Nothing is shown on screen. | On |
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
@@ -122,6 +124,31 @@ When video ends:
 - **Off**: KikoHop does nothing; SmartTube's own end-of-video setting decides what happens.
 - **Return**: when the video finishes, KikoHop presses Back in SmartTube so you land on the YouTube page you came from (if SmartTube is still in front after two presses, it opens YouTube instead). This also applies when SmartTube jumps to its next video at the end. Only videos that KikoHop opened are followed; if you pick another video inside SmartTube, KikoHop leaves it alone. Needs the notification-listener grant above.
 - **Autoplay**: KikoHop stays out of the way so SmartTube can continue with its next video. Whether it does depends on SmartTube's own end-of-video setting.
+
+Casting from phone:
+
+- **Hop**: cast videos open in SmartTube like any other video. The cast session on the phone ends.
+- **Keep in YouTube**: cast videos stay in YouTube's player, so the phone keeps control (pause, seek, queue). Videos you pick with the TV remote still hop.
+- **Hop with queue**: cast videos open in SmartTube, and the rest of the phone's queue is added to SmartTube's queue. The cast session on the phone ends.
+
+### Playlists
+
+SmartTube cannot open a video inside a playlist from another app: when a link contains a playlist, SmartTube shows the playlist's video grid and does not play the video. So KikoHop opens the video as usual, reads the next videos of the list from YouTube, and adds them to SmartTube's queue (SmartTube's `add_to_queue` link option). SmartTube then plays them after the current video, before its own suggestions; they also appear in SmartTube's **Playback queue**.
+
+- Works for public playlists, albums, channel uploads and mixes (up to 25 videos after the current one).
+- Not for private lists (Watch later, Liked videos, private playlists): KikoHop reads lists without your account.
+- Needs SmartTube 32.70 or later, and the notification-listener grant from step 2 (KikoHop waits until SmartTube's player shows the video before adding to the queue; without a player SmartTube would open the queued video instead).
+- While KikoHop adds the videos, the loading screen stays up about a second longer. You may see "Added to playback queue" messages from SmartTube.
+- With **When video ends: Return**, KikoHop returns to YouTube after the last queued video instead of after the first one.
+
+### Casting from a phone
+
+KikoHop tells a cast apart from a remote selection with the linked YouTube remote (step 3; required for **Keep in YouTube** and **Hop with queue**). When YouTube opens a video, KikoHop connects for a moment and looks at YouTube's list of connected devices: a phone that is casting appears there. If another device besides KikoHop is connected, the video counts as cast.
+
+- This check adds about 0.5–1.5 s to every hop while either mode is selected. **Hop** (the default) adds nothing.
+- A phone that stays connected after casting makes videos you pick with the TV remote count as cast too, until you disconnect it on the phone (cast icon → Disconnect). Other apps that stay connected as a YouTube remote (for example iSponsorBlockTV) have the same effect.
+- If YouTube does not answer within 3 s, KikoHop hops as usual.
+- **Hop with queue** uses the queue that YouTube reports for the cast (or the cast's playlist). Changes you make to the queue on the phone afterwards are not followed. To keep control from the phone *and* play in SmartTube, link the phone with SmartTube itself (SmartTube's own "Link with TV code"), which is a separate feature of SmartTube.
 
 ## Updates
 
@@ -151,8 +178,8 @@ KikoHop reads that line (after the one-time log-access prompt), presses Back on 
 
 - **Shorts stay in YouTube.** They do not log a video ID, and YouTube blocks them while the remote fallback is connected.
 - **Pre-roll ads hide YouTube's resume point.** If YouTube starts with an ad, its position only arrives after the ad, so SmartTube uses its own saved position (or starts from 0). Videos you watch in SmartTube still resume, because SmartTube saves its own position.
-- **Casting to the TV also hops.** A video cast from a phone to the YouTube TV app opens in SmartTube, which ends the cast session.
-- **Suggested and autoplay videos** come from SmartTube once the video is playing there.
+- **Casting to the TV hops by default.** A video cast from a phone to the YouTube TV app opens in SmartTube, which ends the cast session. Set **Casting from phone** to *Keep in YouTube* to leave casts alone.
+- **Suggested and autoplay videos** come from SmartTube once the video is playing there (after the queued playlist videos, with **Keep playlists**).
 - **It relies on undocumented YouTube behaviour** (the Cobalt log line and the remote protocol). A YouTube update can break it; the KikoHop status screen shows which detection source is working.
 
 ## Build from source

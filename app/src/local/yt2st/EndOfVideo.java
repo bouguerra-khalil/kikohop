@@ -81,6 +81,16 @@ final class EndOfVideo {
         main.postDelayed(armTimeout, ARM_TIMEOUT_MS);
     }
 
+    // ---- queue (SmartTubeQueue): videos KikoHop queued after the hopped one ----
+    private final java.util.List<String> queued = new java.util.ArrayList<>();
+
+    /** These videos follow the hopped one in SmartTube's queue: keep following them (RETURN after the last). */
+    void setQueue(java.util.List<String> ids) {
+        queued.clear();
+        if (hoppedId != null && ids != null) queued.addAll(ids);
+    }
+    // ---- end queue ----
+
     void shutdown() {
         stop();
         main.removeCallbacks(returnStep0);
@@ -164,6 +174,14 @@ final class EndOfVideo {
         }
         if (id.equals(hoppedId)) { if (d > 0) durMs = d; return; }
         // SmartTube switched to another video.
+        if (sawPlaying && nearEnd() && queued.remove(id)) {   // queue: the next video KikoHop queued
+            hoppedId = id;
+            sawPlaying = false;
+            lastState = null;
+            durMs = d > 0 ? d : -1;
+            Status.event("when video ends: SmartTube plays queued video " + id + "; following it");
+            return;
+        }
         if (sawPlaying && nearEnd()) ended("SmartTube moved on to its next video " + id);
         else { Status.event("when video ends: another video was picked in SmartTube; not following it"); stop(); }
     }
@@ -249,6 +267,7 @@ final class EndOfVideo {
             listening = false;
         }
         hoppedId = null;
+        queued.clear();
         armed = false;
         sawPlaying = false;
         lastState = null;

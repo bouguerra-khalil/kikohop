@@ -18,8 +18,6 @@ import java.util.ArrayDeque;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Log source 0 ("self-ADB"): KikoHop connects to the TV's own adbd (wireless debugging) with a key
@@ -31,9 +29,6 @@ final class SelfAdb extends Thread {
     /** Only lines logged after the stream starts (no replay of an old "Navigated to ...watch" line). */
     private static final String SERVICE =
             "shell:logcat -v brief -T \"$(date '+%m-%d %H:%M:%S.000')\" cobalt:I '*:S'";
-    private static final Pattern NAV = Pattern.compile("Navigated to https://www\\.youtube\\.com/tv#/watch\\?(\\S*)");
-    private static final Pattern VID = Pattern.compile("(?:^|&)v=([A-Za-z0-9_-]{11})");
-    private static final Pattern T = Pattern.compile("(?:^|&)t=(\\d+)");
     private static final String ADB_WIFI = "adb_wifi_enabled";
     private static final String CONNECT_TYPE = "_adb-tls-connect._tcp", PAIRING_TYPE = "_adb-tls-pairing._tcp";
 
@@ -158,15 +153,11 @@ final class SelfAdb extends Thread {
         if (!line.contains("cobalt")) return;
         Status.logLinesSeen++;
         Status.logLastLineAt = System.currentTimeMillis();
-        Matcher m = NAV.matcher(line);
-        if (!m.find()) return;
-        Matcher v = VID.matcher(m.group(1));
-        if (!v.find()) return;
-        Matcher t = T.matcher(m.group(1));
-        int start = t.find() ? Integer.parseInt(t.group(1)) : -1;
-        Status.event("self-ADB: saw " + v.group(1));
+        WatchUrl w = WatchUrl.parseLogLine(line);   // v, t, list, index (shared parser)
+        if (w == null) return;
+        Status.event("self-ADB: saw " + w.videoId);
         RedirectService s = RedirectService.instance;
-        if (s != null) s.onLogVideo(v.group(1), start);
+        if (s != null) s.onLogWatch(w);
     }
 
     /** Returns null when wireless debugging is on, otherwise why it is not. */
