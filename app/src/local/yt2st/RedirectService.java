@@ -38,6 +38,7 @@ public class RedirectService extends AccessibilityService
     private final Handler main = new Handler(Looper.getMainLooper());
     private LogWatcher logWatcher;
     private LoungeClient lounge;
+    private EndOfVideo endOfVideo;   // "When video ends" (EndOfVideo.java)
 
     // dispatcher state (main thread only)
     private String pendingId;
@@ -57,6 +58,7 @@ public class RedirectService extends AccessibilityService
         logWatcher.start();
         lounge = new LoungeClient(this, this);
         lounge.start();
+        endOfVideo = new EndOfVideo(this, main);
         // After a reboot no log source exists: show the status screen once so Android's
         // log-access prompt can appear (one click restores Shorts-friendly mode).
         main.postDelayed(() -> {
@@ -74,6 +76,7 @@ public class RedirectService extends AccessibilityService
         Status.serviceRunning = false;
         if (logWatcher != null) logWatcher.shutdown();
         if (lounge != null) lounge.shutdown();
+        if (endOfVideo != null) endOfVideo.shutdown();
         super.onDestroy();
     }
 
@@ -198,6 +201,7 @@ public class RedirectService extends AccessibilityService
             Status.lastRedirect = id + (t > 0 ? " @" + t + "s" : "") + " via " + via;
             Status.lastRedirectAt = lastFiredAt;
             Status.event("→ SmartTube " + id + (t > 0 ? " from " + t + "s" : "") + " [" + via + "]");
+            if (endOfVideo != null) endOfVideo.onHop(id);
         } catch (Exception e) {
             Status.event("failed to open SmartTube: " + e.getMessage());
             hideCover();

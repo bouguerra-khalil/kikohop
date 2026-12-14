@@ -78,6 +78,7 @@ Open **KikoHop** from the apps list to see its status and change settings.
 |---|---|---|
 | **Hop to SmartTube** | Master switch. Off leaves videos in YouTube. | On |
 | **Resume from YouTube** | Where SmartTube starts the video. Press to switch between the modes below. | Off |
+| **When video ends** | What happens when a video KikoHop opened in SmartTube finishes. Press to cycle through the modes below. | Off |
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
 
@@ -85,6 +86,12 @@ Resume modes:
 
 - **Off** (instant): SmartTube opens immediately and resumes from its own saved position.
 - **Wait**: waits about 2 seconds for YouTube's saved position, then opens SmartTube there. Needs the linked YouTube remote.
+
+When video ends:
+
+- **Off**: KikoHop does nothing; SmartTube's own end-of-video setting decides what happens.
+- **Return**: when the video finishes, KikoHop presses Back in SmartTube so you land on the YouTube page you came from (if SmartTube is still in front after two presses, it opens YouTube instead). This also applies when SmartTube jumps to its next video at the end. Only videos that KikoHop opened are followed; if you pick another video inside SmartTube, KikoHop leaves it alone. Needs the notification-listener grant above.
+- **Autoplay**: KikoHop stays out of the way so SmartTube can continue with its next video. Whether it does depends on SmartTube's own end-of-video setting.
 
 ## Tip: faster start in SmartTube
 
