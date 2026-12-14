@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         cDetect = new StatusCard(left, "Video detection");
         cLounge = new StatusCard(left, "YouTube remote (Lounge)");
         cWifi = new StatusCard(left, "Wireless debugging");
-        cLast = new StatusCard(left, "Last hop");
+        cLast = new StatusCard(left, "Hops");
 
         right.addView(section("SETTINGS"));
         sRedirect = new SwitchRow(right, "Hop to SmartTube", "Play selected YouTube videos in SmartTube",
@@ -227,9 +227,11 @@ public class MainActivity extends Activity {
         cWifi.set(wifi ? GREEN : SUB, wifi ? "On" : "Off");
         wifiAction.setText(wifi ? "On" : (canWriteSecureSettings() ? "Press to switch on" : "Opens Developer options"));
 
-        if (Status.lastRedirectAt > 0) cLast.set(GOLD, Status.lastRedirect + "  ·  " + Status.ago(Status.lastRedirectAt)
-                + "  ·  " + Status.redirectCount + " total");
-        else cLast.set(SUB, "None yet");
+        // Hops card: persisted counters (Stats.java), then the last hop and the last end-of-video action.
+        String hops = Stats.summary(this);
+        if (Status.lastRedirectAt > 0) hops += "\nLast: " + Status.lastRedirect + "  ·  " + Status.ago(Status.lastRedirectAt);
+        if (EndOfVideo.lastAt > 0) hops += "\nVideo end: " + EndOfVideo.lastAction + "  ·  " + Status.ago(EndOfVideo.lastAt);
+        cLast.set(Stats.total(this) > 0 ? GOLD : SUB, hops);
 
         sRedirect.set(on);
         String rm = Status.resumeMode(this);

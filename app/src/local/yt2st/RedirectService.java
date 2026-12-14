@@ -203,6 +203,7 @@ public class RedirectService extends AccessibilityService
             Status.lastRedirect = id + (t > 0 ? " @" + t + "s" : "") + " via " + via;
             Status.lastRedirectAt = lastFiredAt;
             Status.event("→ SmartTube " + id + (t > 0 ? " from " + t + "s" : "") + " [" + via + "]");
+            Stats.recordHop(this);
             if (endOfVideo != null) endOfVideo.onHop(id);
         } catch (Exception e) {
             Status.event("failed to open SmartTube: " + e.getMessage());

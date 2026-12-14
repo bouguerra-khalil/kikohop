@@ -72,7 +72,7 @@ About 20 seconds after the TV starts, KikoHop opens and Android asks whether it 
 
 ## Settings
 
-Open **KikoHop** from the apps list to see its status and change settings.
+Open **KikoHop** from the apps list to see its status and change settings. The **Hops** card counts hops today (reset at midnight) and in total, plus "ads skipped (est.)": one per hop, an estimate rather than a count of ads YouTube would really have shown.
 
 | Setting | What it does | Default |
 |---|---|---|
