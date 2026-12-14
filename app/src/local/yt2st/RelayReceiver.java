@@ -10,6 +10,11 @@ import android.content.Intent;
  */
 public class RelayReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
+        if ("local.yt2st.COVER_PREVIEW".equals(i.getAction())) {   // adb-only: show the hopping screen for 5 s
+            RedirectService s = RedirectService.instance;
+            if (s != null) s.previewCover(5000);
+            return;                                                 // not a relay heartbeat
+        }
         boolean wasAlive = Status.relayAlive();
         Status.relayLastSeen = System.currentTimeMillis();
         if (!wasAlive) {

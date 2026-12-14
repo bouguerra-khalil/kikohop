@@ -228,8 +228,18 @@ public class RedirectService extends AccessibilityService
     // ---------------- cover: black screen + mute while switching ----------------
 
     private FrameLayout cover;
+    private LoadingRing ring;
     private boolean coverShown, mutedByUs;
     private final Runnable coverTimeout = this::hideCover;
+
+    /** adb preview of the hopping screen (RelayReceiver, DUMP-protected). */
+    void previewCover(long ms) {
+        main.post(() -> {
+            showCover();
+            main.removeCallbacks(coverTimeout);
+            main.postDelayed(coverTimeout, ms);
+        });
+    }
 
     private boolean isSmartTube(String pkg) {
         for (String p : SMARTTUBE_PKGS) if (p.equals(pkg)) return true;
@@ -251,25 +261,36 @@ public class RedirectService extends AccessibilityService
                 float d = getResources().getDisplayMetrics().density;
                 android.widget.LinearLayout col = new android.widget.LinearLayout(this);
                 col.setOrientation(android.widget.LinearLayout.VERTICAL);
-                col.setGravity(Gravity.CENTER_HORIZONTAL);
+                col.setGravity(Gravity.CENTER);
+                // logo inside an animated gold loading ring
+                FrameLayout ringBox = new FrameLayout(this);
+                ring = new LoadingRing(this);
+                ringBox.addView(ring, new FrameLayout.LayoutParams((int) (196 * d), (int) (196 * d), Gravity.CENTER));
                 android.widget.ImageView logo = new android.widget.ImageView(this);
                 logo.setImageResource(R.drawable.kikohop_icon);
-                col.addView(logo, new android.widget.LinearLayout.LayoutParams((int) (120 * d), (int) (120 * d)));
+                ringBox.addView(logo, new FrameLayout.LayoutParams((int) (128 * d), (int) (128 * d), Gravity.CENTER));
+                col.addView(ringBox, new android.widget.LinearLayout.LayoutParams((int) (196 * d), (int) (196 * d)));
                 TextView name = new TextView(this);
                 name.setText("KikoHop");
                 name.setTextColor(0xFFF3E2A9);
                 name.setTextSize(30);
                 name.setLetterSpacing(0.04f);
+                name.setGravity(Gravity.CENTER);
+                name.setTextAlignment(android.view.View.TEXT_ALIGNMENT_CENTER);
                 name.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
-                name.setPadding(0, (int) (14 * d), 0, (int) (4 * d));
-                col.addView(name);
+                name.setPadding(0, (int) (18 * d), 0, (int) (4 * d));
+                col.addView(name, new android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
                 TextView tv = new TextView(this);
                 tv.setText("Opening in SmartTube…");
                 tv.setTextColor(0xFF9C978C);
                 tv.setTextSize(15);
                 tv.setLetterSpacing(0.08f);
-                col.addView(tv);
-                cover.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                tv.setGravity(Gravity.CENTER);
+                tv.setTextAlignment(android.view.View.TEXT_ALIGNMENT_CENTER);
+                col.addView(tv, new android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
+                cover.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                         FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
             }
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -280,6 +301,7 @@ public class RedirectService extends AccessibilityService
                     PixelFormat.OPAQUE);
             wm.addView(cover, lp);
             coverShown = true;
+            if (ring != null) ring.start();
         } catch (Exception e) {
             Status.event("cover failed: " + e.getMessage());
         }
@@ -302,6 +324,7 @@ public class RedirectService extends AccessibilityService
             mutedByUs = false;
         }
         if (coverShown) {
+            if (ring != null) ring.stop();
             try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(cover); } catch (Exception ignored) {}
             coverShown = false;
         }

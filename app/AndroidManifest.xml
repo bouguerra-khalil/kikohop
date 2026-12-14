@@ -59,6 +59,7 @@
             <intent-filter>
                 <action android:name="local.yt2st.VIDEO" />
                 <action android:name="local.yt2st.HEARTBEAT" />
+                <action android:name="local.yt2st.COVER_PREVIEW" />
             </intent-filter>
         </receiver>
 
