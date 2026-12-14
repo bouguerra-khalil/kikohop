@@ -100,6 +100,10 @@ final class Status {
     static void setCoverUntilPlaying(Context c, boolean on) { prefs(c).edit().putBoolean("coverUntilPlaying", on).apply(); }
     static void setCoverEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("cover", on).apply(); }
 
+    /** Show the selected video's thumbnail and title on the hopping screen (HopScreen.java). */
+    static boolean coverShowVideo(Context c) { return prefs(c).getBoolean("coverVideo", true); }
+    static void setCoverShowVideo(Context c, boolean on) { prefs(c).edit().putBoolean("coverVideo", on).apply(); }
+
     /** Mute the TV sound while switching (silences YouTube's player/ad). */
     static boolean muteEnabled(Context c) { return prefs(c).getBoolean("mute", false); }
     static void setMuteEnabled(Context c, boolean on) { prefs(c).edit().putBoolean("mute", on).apply(); }

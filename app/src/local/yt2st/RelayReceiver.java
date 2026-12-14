@@ -12,7 +12,9 @@ public class RelayReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         if ("local.yt2st.COVER_PREVIEW".equals(i.getAction())) {   // adb-only: show the hopping screen for 5 s
             RedirectService s = RedirectService.instance;
-            if (s != null) s.previewCover(5000);
+            String v = i.getStringExtra("v");                       // optional video ID: preview with its thumbnail/title
+            if (v != null && !v.matches("[A-Za-z0-9_-]{11}")) v = null;
+            if (s != null) s.previewCover(5000, v);
             return;                                                 // not a relay heartbeat
         }
         boolean wasAlive = Status.relayAlive();
