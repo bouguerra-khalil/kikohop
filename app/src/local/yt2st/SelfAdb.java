@@ -122,6 +122,7 @@ final class SelfAdb extends Thread {
                     Status.selfAdbStreaming = true;
                     Status.selfAdbState = "connected (port " + port + ")";
                     Status.event("self-ADB: connected to the TV's adbd");
+                    SelfGrant.afterConnect(ctx);   // setup: re-apply missing grants (quiet when all granted)
                     LoungeClient.yieldToRelay();
                     backoff = 3000;
                     String line;
@@ -235,6 +236,39 @@ final class SelfAdb extends Thread {
         Status.event("self-ADB: paired with " + guid);
         poke();
         return guid;
+    }
+
+    // ---------------- one-shot shell commands (SelfGrant, setup wizard) ----------------
+
+    /**
+     * Runs one shell command as the adb shell user (uid 2000) over a separate, short connection and
+     * returns its output (stdout and stderr). Blocking network call: never on the main thread.
+     * Works without the accessibility service: it only needs the pairing key and wireless debugging.
+     */
+    static String exec(Context c, String cmd, long timeoutMs) throws Exception {
+        if (!isPaired(c)) throw new IllegalStateException("KikoHop is not paired with wireless debugging yet");
+        String why = ensureWirelessDebugging(c);
+        if (why != null) throw new IllegalStateException(why);
+        int port = Status.prefs(c).getInt("selfAdbPort", 0);
+        if (port <= 0 || !portOpen(port)) port = discover(c, CONNECT_TYPE, 8000);
+        if (port <= 0) throw new IllegalStateException("wireless debugging port not found");
+        AdbConnection conn = AdbConnection.open(AdbKey.loadOrCreate(keyDir(c)), "127.0.0.1", port);
+        Thread watchdog = new Thread(() -> {
+            try { Thread.sleep(timeoutMs); conn.close(); } catch (InterruptedException ignored) {}
+        }, "yt2st-selfadb-exec");
+        watchdog.setDaemon(true);
+        watchdog.start();
+        try {
+            java.io.InputStream in = conn.openStream("shell:" + cmd);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0 && out.size() < 64 * 1024) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } finally {
+            watchdog.interrupt();
+            conn.close();
+        }
     }
 
     // ---------------- mDNS ----------------

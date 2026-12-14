@@ -6,7 +6,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -29,9 +28,10 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
 
     // ---- palette ----
-    private static final int BG = 0xFF0B0B0D, CARD = 0xFF16161A, CARD_FOCUS = 0xFF241F15, LINE = 0xFF2B2720;
-    private static final int GOLD = 0xFFD4AF37, GOLD_LIGHT = 0xFFF3E2A9, TEXT = 0xFFEDEAE3, SUB = 0xFF9C978C;
-    private static final int GREEN = 0xFF4CD07D, AMBER = 0xFFE8B04B, RED = 0xFFE5534B;
+    private static final int BG = Ui.BG, CARD = Ui.CARD, CARD_FOCUS = Ui.CARD_FOCUS, LINE = Ui.LINE;
+    private static final int GOLD = Ui.GOLD, GOLD_LIGHT = Ui.GOLD_LIGHT, TEXT = Ui.TEXT, SUB = Ui.SUB;
+    private static final int GREEN = Ui.GREEN, AMBER = Ui.AMBER, RED = Ui.RED;
+    private final Ui ui = new Ui(this);   // shared look (Ui.java), also used by SetupActivity
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView badge, events;
@@ -139,6 +139,8 @@ public class MainActivity extends Activity {
         right.addView(pairGrabView);
         actionRow(right, "Accessibility settings", "Where KikoHop's service is switched on",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        actionRow(right, "Setup", "Step by step, no computer needed",
+                () -> startActivity(new Intent(this, SetupActivity.class)));   // setup wizard
         updValue = actionRow(right, "Check for updates", "", () -> {
             if (Updater.updateAvailable(this)) Updater.install(this); else Updater.checkNow(this, true);
             render();
@@ -202,6 +204,12 @@ public class MainActivity extends Activity {
         handlePairExtra(getIntent());
         openedAtBoot = getIntent() != null && getIntent().getBooleanExtra("boot", false);
         if (openedAtBoot) h.postDelayed(closeWhenApproved, 3000);
+        // setup wizard: first launch while setup is incomplete (never when opened for the log prompt)
+        Intent in = getIntent();
+        if (b == null && !openedAtBoot && (in == null || (!in.hasExtra("pair") && !in.hasExtra("adbpair")))
+                && SetupActivity.shouldAutoShow(this)) {
+            startActivity(new Intent(this, SetupActivity.class));
+        }
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -489,88 +497,17 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Focusable action row; returns the right-hand value label. */
-    private TextView actionRow(LinearLayout parent, String title, String value, Runnable action) {
-        LinearLayout row = horizontal();
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(12), dp(16), dp(12));
-        row.setFocusable(true);
-        row.setClickable(true);
-        row.setBackground(focusable(CARD, CARD_FOCUS, 14));
-        row.addView(text(title, 15, TEXT, Typeface.create("sans-serif-medium", Typeface.NORMAL)),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView val = text(value, 13, GOLD, Typeface.create("sans-serif", Typeface.NORMAL));
-        row.addView(val);
-        row.addView(text("  ›", 18, GOLD, Typeface.DEFAULT));
-        row.setOnClickListener(v -> action.run());
-        parent.addView(row, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(8)));
-        return val;
-    }
-
-    private TextView pill(String label, Runnable action) {
-        TextView t = text(label, 14, GOLD_LIGHT, Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(18), dp(8), dp(18), dp(8));
-        t.setFocusable(true);
-        t.setClickable(true);
-        t.setBackground(focusable(0xFF1F1C16, CARD_FOCUS, 40));
-        t.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.setMargins(dp(8), 0, 0, 0);
-        t.setLayoutParams(p);
-        return t;
-    }
-
-    private TextView section(String label) {
-        TextView t = text(label, 12, GOLD, Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setLetterSpacing(0.25f);
-        t.setPadding(dp(4), dp(14), 0, dp(10));
-        return t;
-    }
-
-    private View goldRule() {
-        View v = new View(this);
-        v.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0x00D4AF37, GOLD, 0x00D4AF37}));
-        return v;
-    }
-
-    // ---------------- drawables / helpers ----------------
-
-    private GradientDrawable rounded(int fill, int stroke, int strokeDp, int radiusDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
-        g.setCornerRadius(dp(radiusDp));
-        if (strokeDp > 0) g.setStroke(dp(strokeDp), stroke);
-        return g;
-    }
-
-    /** Normal: dark card + hairline. Focused: warm card + 2dp gold border (clearly visible from the sofa). */
-    private Drawable focusable(int normal, int focused, int radiusDp) {
-        StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_focused}, rounded(focused, GOLD, 2, radiusDp));
-        s.addState(new int[]{android.R.attr.state_pressed}, rounded(focused, GOLD, 2, radiusDp));
-        s.addState(new int[]{}, rounded(normal, LINE, 1, radiusDp));
-        return s;
-    }
-
-    private TextView text(String t, int sp, int color, Typeface tf) {
-        TextView v = new TextView(this);
-        v.setText(t);
-        v.setTextSize(sp);
-        v.setTextColor(color);
-        v.setTypeface(tf);
-        return v;
-    }
-
-    private LinearLayout vertical() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
-    private LinearLayout horizontal() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); return l; }
-
-    private LinearLayout.LayoutParams lp(int w, int hgt, int l, int t, int r, int b) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, hgt);
-        p.setMargins(l, t, r, b);
-        return p;
-    }
+    // Helpers: thin wrappers over Ui (shared with SetupActivity).
+    private TextView actionRow(LinearLayout parent, String title, String value, Runnable action) { return ui.actionRow(parent, title, value, action); }
+    private TextView pill(String label, Runnable action) { return ui.pill(label, action); }
+    private TextView section(String label) { return ui.section(label); }
+    private View goldRule() { return ui.goldRule(); }
+    private GradientDrawable rounded(int fill, int stroke, int strokeDp, int radiusDp) { return ui.rounded(fill, stroke, strokeDp, radiusDp); }
+    private Drawable focusable(int normal, int focused, int radiusDp) { return ui.focusable(normal, focused, radiusDp); }
+    private TextView text(String t, int sp, int color, Typeface tf) { return ui.text(t, sp, color, tf); }
+    private LinearLayout vertical() { return ui.vertical(); }
+    private LinearLayout horizontal() { return ui.horizontal(); }
+    private LinearLayout.LayoutParams lp(int w, int hgt, int l, int t, int r, int b) { return ui.lp(w, hgt, l, t, r, b); }
 
     // ---------------- wireless debugging ----------------
 
@@ -609,102 +546,19 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------- pairing-code grab (PairingCodeGrabber) ----------------
-
-    /** Line under the "Wireless debugging" row; holds the code only until pairing finishes. */
-    private static volatile String grabLine;
-    private static volatile long grabLineAt;
-    private static final long GRAB_LINE_MS = PairingCodeGrabber.ARM_MS;
+    // ---------------- pairing-code grab (PairGrabFlow, shared with SetupActivity) ----------------
 
     private void renderPairGrab() {
-        String l = grabLine;
-        if (l != null && System.currentTimeMillis() - grabLineAt > GRAB_LINE_MS && !l.startsWith("Paired")) {
-            grabLine = l = null;    // a code is only valid while Settings' pairing screen stays open
-        }
+        String l = PairGrabFlow.line();
         pairGrabView.setVisibility(l == null ? View.GONE : View.VISIBLE);
         pairGrabView.setText(l == null ? "" : l);
     }
 
-    private static void setGrabLine(String l) { grabLine = l; grabLineAt = System.currentTimeMillis(); }
-
-    /**
-     * Long-press on "Wireless debugging": switch it on (when allowed), arm the grab, open Developer
-     * options; KikoHop's accessibility service then clicks "Wireless debugging" > "Pair device with
-     * pairing code" and reads the code. TvSettings has no exported intent for the Wireless
-     * debugging screen itself (AOSP 14), so Developer options is the closest entry point.
-     */
+    /** Long-press on "Wireless debugging": read the pairing code from Settings and pair (PairGrabFlow). */
     private void pairingCodeGrab() {
-        if (!wirelessDebuggingOn() && canWriteSecureSettings()) {
-            try {
-                Settings.Global.putInt(getContentResolver(), ADB_WIFI, 1);
-                Status.event("wireless debugging switched on");
-            } catch (SecurityException e) {
-                Status.event("could not switch wireless debugging: " + e.getMessage());
-            }
-        }
-        boolean armed = PairingCodeGrabber.arm(this, true, new GrabListener(getApplicationContext()));
-        if (armed) {
-            setGrabLine("Opening Wireless debugging › Pair device with pairing code…");
-        } else {
-            setGrabLine("Turn on KikoHop's accessibility service to read the pairing code automatically");
-            android.widget.Toast.makeText(this, "KikoHop's accessibility service is off: open the pairing screen and type the code",
-                    android.widget.Toast.LENGTH_LONG).show();
-        }
+        PairGrabFlow.start(this, MainActivity.class);
         render();
-        try {
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
-        } catch (Exception e) {
-            PairingCodeGrabber.disarm("Developer options not available");
-            startActivity(new Intent(Settings.ACTION_SETTINGS));
-        }
     }
 
-    /** Gets the grabbed code while Settings' pairing screen is still in front, then pairs. */
-    private static final class GrabListener implements PairingCodeGrabber.Listener {
-        private final android.content.Context app;
-
-        GrabListener(android.content.Context app) { this.app = app; }
-
-        @Override public void onPairingInfo(String code, String host, int port) {
-            String where = (host != null ? host : "this TV") + (port > 0 ? ":" + port : " (port: mDNS)");
-            setGrabLine("Pairing code " + code + "  ·  " + where + "  —  pairing…");
-            android.widget.Toast.makeText(app, "KikoHop read the pairing code — pairing…", android.widget.Toast.LENGTH_SHORT).show();
-            // Pair right away, off the main thread: TvSettings stops the pairing server as soon as
-            // its pairing screen is left, so KikoHop must not come to the front before this ends.
-            new Thread(() -> {
-                String result;
-                boolean bringToFront = true;
-                try {
-                    result = SelfAdb.pair(app, code, host, port);
-                    if (result == null) {
-                        // No self-ADB client in this build: leave the code on screen for manual use.
-                        setGrabLine("Pairing code " + code + "  ·  " + where + "  (self-ADB pairing not in this build)");
-                        bringToFront = false;
-                    } else {
-                        Status.event("self-ADB: paired with " + result);
-                        setGrabLine("Paired ✓  (" + where + ")");
-                    }
-                } catch (Throwable t) {
-                    Throwable c = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
-                    Status.event("self-ADB: pairing failed: " + c.getMessage());
-                    setGrabLine("Pairing failed: " + c.getMessage());
-                }
-                if (bringToFront) {
-                    android.content.Context ctx = RedirectService.instance != null ? RedirectService.instance : app;
-                    try {
-                        ctx.startActivity(new Intent(ctx, MainActivity.class)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-                    } catch (Exception ignored) {}
-                }
-            }, "pairgrab").start();
-        }
-
-        @Override public void onGrabStatus(String status) {
-            String l = grabLine;
-            if (l != null && (l.startsWith("Paired") || l.startsWith("Pairing"))) return;
-            setGrabLine("Pairing code not read: " + status);
-        }
-    }
-
-    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return ui.dp(v); }
 }
