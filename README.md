@@ -7,7 +7,7 @@ Browse in the official YouTube app on your Android TV, and when you select a vid
 ## Requirements
 
 - An Android TV / Google TV device running Android 11 or later. Tested on a Chromecast with Google TV (Android 14).
-- [SmartTube](https://github.com/yuliskov/SmartTube) installed (stable or beta).
+- [SmartTube](https://github.com/yuliskov/SmartTube) installed (stable or beta). Get it only from its official sources, with Downloader as well: code **`28544`** (stable, SmartTube's official code) or the direct link `https://github.com/yuliskov/SmartTube/releases/download/latest/smarttube_stable.apk`.
 - The official YouTube app for TV.
 - A computer with `adb`, once, for the one-time permission grants (`brew install android-platform-tools` on macOS).
 
