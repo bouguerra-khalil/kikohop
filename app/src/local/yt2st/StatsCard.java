@@ -18,7 +18,7 @@ import android.widget.TextView;
 final class StatsCard {
     private final Context c;
     private final Ui ui;
-    private final TextView vToday, vTotal, vSaved, vSpeed, lSaved, lSpeed, details;
+    private final TextView vToday, vTotal, vSaved, vSpeed, lSaved, lSpeed, details, details2;
     private final WeekBars bars;
 
     StatsCard(Context ctx, LinearLayout parent) {
@@ -30,10 +30,10 @@ final class StatsCard {
 
         LinearLayout tiles = new LinearLayout(c);
         tiles.setOrientation(LinearLayout.HORIZONTAL);
-        TextView[] t1 = tile(tiles, "HOPS TODAY");
-        TextView[] t2 = tile(tiles, "ALL TIME");
-        TextView[] t3 = tile(tiles, "ADS AVOIDED");
-        TextView[] t4 = tile(tiles, "TYPICAL START");
+        TextView[] t1 = tile(tiles, "TODAY");
+        TextView[] t2 = tile(tiles, "TOTAL");
+        TextView[] t3 = tile(tiles, "ADS SKIPPED");
+        TextView[] t4 = tile(tiles, "START TIME");
         vToday = t1[0]; vTotal = t2[0]; vSaved = t3[0]; lSaved = t3[1]; vSpeed = t4[0]; lSpeed = t4[1];
         card.addView(tiles);
 
@@ -45,9 +45,15 @@ final class StatsCard {
         card.addView(bars, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(64)));
 
         details = ui.text("", 13, Ui.SUB, Typeface.create("sans-serif", Typeface.NORMAL));
-        details.setLineSpacing(ui.dp(3), 1f);
         details.setPadding(0, ui.dp(12), 0, 0);
+        details.setSingleLine(true);
+        details.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(details);
+        details2 = ui.text("", 13, Ui.SUB, Typeface.create("sans-serif", Typeface.NORMAL));
+        details2.setPadding(0, ui.dp(4), 0, 0);
+        details2.setSingleLine(true);
+        details2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        card.addView(details2);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 0, 0, ui.dp(10));
@@ -58,13 +64,21 @@ final class StatsCard {
     private TextView[] tile(LinearLayout row, String label) {
         LinearLayout col = vertical();
         TextView cap = ui.text(label, 10, Ui.SUB, Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        cap.setLetterSpacing(0.15f);
+        cap.setLetterSpacing(0.12f);
         TextView v = ui.text("–", 26, Ui.GOLD_LIGHT, Typeface.create("serif", Typeface.BOLD));
+        v.setMaxLines(1);   // never wrap: shrink to fit the tile instead
+        v.setAutoSizeTextTypeUniformWithConfiguration(14, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(38)));
         TextView note = ui.text("", 11, Ui.SUB, Typeface.create("sans-serif", Typeface.NORMAL));
+        note.setSingleLine(true);
+        note.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        cap.setSingleLine(true);
         col.addView(cap);
-        col.addView(v);
+        col.addView(v, v.getLayoutParams());
         col.addView(note);
-        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        lp.setMargins(0, 0, ui.dp(10), 0);
+        row.addView(col, lp);
         return new TextView[]{v, note};
     }
 
@@ -75,34 +89,38 @@ final class StatsCard {
         vToday.setText(String.valueOf(Stats.today(c)));
         vTotal.setText(String.valueOf(total));
 
-        vSaved.setText("≈ " + Stats.duration(Stats.secondsSavedTotal(c)));
-        lSaved.setText("today ≈ " + Stats.duration(Stats.secondsSavedToday(c)));
+        vSaved.setText(Stats.duration(Stats.secondsSavedTotal(c)));
+        lSaved.setText("≈ today " + Stats.duration(Stats.secondsSavedToday(c)));
 
         long[] f = HopTiming.figures(c);   // {median, best, last, slow, n}
-        if (f[4] == 0) { vSpeed.setText("–"); lSpeed.setText("click → first frame"); }
-        else { vSpeed.setText(HopTiming.secs(f[0])); lSpeed.setText("best " + HopTiming.secs(f[1])); }
+        if (f[4] == 0) { vSpeed.setText("–"); lSpeed.setText("to first frame"); }
+        else { vSpeed.setText(HopTiming.secs(f[0])); lSpeed.setText("typical · best " + HopTiming.secs(f[1])); }
 
         bars.set(Stats.week(c));
 
-        StringBuilder d = new StringBuilder();
-        if (Status.lastRedirectAt > 0 && Status.lastRedirect != null) {
-            String id = Status.lastRedirect.split(" ")[0];
+        // Two short lines at most: the last hop, then speed / ad-break notes.
+        String last = null;   // shown after the next hop
+        android.content.SharedPreferences p = Status.prefs(c);
+        String id = p.getString("lastHopId", null);
+        long at = p.getLong("lastHopAt", 0);
+        if (id != null && at > 0) {
             ThumbCache.Meta m = ThumbCache.cachedMeta(id);
-            d.append("Last hop: ").append(m != null && m.title != null ? m.title : id)
-             .append("  ·  ").append(Status.ago(Status.lastRedirectAt));
+            String title = m != null && m.title != null ? m.title : p.getString("lastHopTitle", id);
+            if (m != null && m.title != null && !m.title.equals(p.getString("lastHopTitle", null)))
+                p.edit().putString("lastHopTitle", m.title).apply();
+            last = "Last: " + title + "  ·  " + Status.ago(at);
         }
-        if (EndOfVideo.lastAt > 0) line(d, "Video end: " + EndOfVideo.lastAction + "  ·  " + Status.ago(EndOfVideo.lastAt));
-        if (f[4] > 0) {
-            line(d, "Speed over the last " + f[4] + " hops: typical " + HopTiming.secs(f[0]) + ", last " + HopTiming.secs(f[2])
-                    + (f[3] > 0 ? ", " + f[3] + " slow start" + (f[3] == 1 ? "" : "s") + " (SmartTube was closed)" : ""));
-        }
+        details.setText(last);
+        details.setVisibility(last == null ? View.GONE : View.VISIBLE);
+        StringBuilder d = new StringBuilder();
+        if (f[3] > 0) d.append(f[3]).append(" cold start").append(f[3] == 1 ? "" : "s");
         long checked = Stats.hopsChecked(c);
         if (AdBreaks.enabled(c) && checked > 0) {
-            line(d, "YouTube announced " + Stats.adBreaksSeen(c) + " ad break" + (Stats.adBreaksSeen(c) == 1 ? "" : "s")
-                    + " in " + checked + " checked video" + (checked == 1 ? "" : "s"));
+            if (d.length() > 0) d.append("  ·  ");
+            d.append(Stats.adBreaksSeen(c)).append(" ad breaks in ").append(checked).append(" videos checked");
         }
-        line(d, "Ads avoided assumes ~" + Stats.AD_SECONDS + " s per ad break (one per hop when not checked)");
-        details.setText(d.toString());
+        details2.setText(d.toString());
+        details2.setVisibility(d.length() == 0 ? View.GONE : View.VISIBLE);
     }
 
     private static void line(StringBuilder d, String s) { d.append(d.length() > 0 ? "\n" : "").append(s); }

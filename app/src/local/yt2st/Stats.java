@@ -22,6 +22,8 @@ final class Stats {
         int day = localDay();
         int today = p.getInt(DAY, 0) == day ? p.getInt(TODAY, 0) : 0;
         p.edit().putInt(DAY, day).putInt(TODAY, today + 1).putLong(TOTAL, p.getLong(TOTAL, 0) + 1)
+                .putString("lastHopId", Status.lastRedirect == null ? null : Status.lastRedirect.split(" ")[0])
+                .putLong("lastHopAt", System.currentTimeMillis()).remove("lastHopTitle")
                 .putString(WEEK, bumpWeek(p.getString(WEEK, ""), day)).apply();
     }
 
@@ -62,6 +64,10 @@ final class Stats {
     static int[] week(Context c) {
         java.util.LinkedHashMap<Integer, Integer> m = parseWeek(Status.prefs(c).getString(WEEK, ""));
         int[] days = lastDays(7), r = new int[7];
+        // Backfill: the per-day counter from before the chart existed still holds its last day's hops.
+        SharedPreferences p = Status.prefs(c);
+        int lastDay = p.getInt(DAY, 0);
+        if (lastDay != 0 && !m.containsKey(lastDay)) m.put(lastDay, p.getInt(TODAY, 0));
         for (int i = 0; i < 7; i++) r[i] = m.containsKey(days[i]) ? m.get(days[i]) : 0;
         r[6] = Math.max(r[6], today(c));
         return r;
@@ -95,7 +101,7 @@ final class Stats {
     static String duration(long sec) {
         if (sec >= 3600) return (sec / 3600) + " h " + String.format(java.util.Locale.US, "%02d", sec / 60 % 60) + " min";
         if (sec >= 60) return (sec / 60) + " min";
-        return sec + " s";
+        return sec == 0 ? "0 min" : "<1 min";
     }
 
     static int today(Context c) {
