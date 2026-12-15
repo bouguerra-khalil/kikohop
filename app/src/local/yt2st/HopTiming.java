@@ -142,6 +142,34 @@ final class HopTiming {
                 + "  (click → first frame)";
     }
 
+    /** Click → first frame figures over the last hops: {median, best, last, slowCount, n} in ms (or -1). */
+    static final long SLOW_MS = 7000;   // above this SmartTube was starting cold (measured ~9.5 s cold vs 3-4 s warm)
+
+    static synchronized long[] figures(Context c) {
+        List<String> l = split(Status.prefs(c).getString(KEY, ""));
+        List<Long> plays = new ArrayList<>();
+        long last = -1;
+        for (String e : l) {
+            int i = e.indexOf(':');
+            if (i < 0) continue;
+            long play;
+            try { play = Long.parseLong(e.substring(i + 1)); } catch (NumberFormatException bad) { continue; }
+            if (play <= 0 || play > PLAY_TIMEOUT_MS) continue;   // unknown / interrupted
+            plays.add(play);
+            last = play;
+        }
+        if (plays.isEmpty()) return new long[]{-1, -1, -1, 0, 0};
+        List<Long> warm = new ArrayList<>();
+        long slow = 0, best = Long.MAX_VALUE;
+        for (long v : plays) { best = Math.min(best, v); if (v > SLOW_MS) slow++; else warm.add(v); }
+        List<Long> base = warm.isEmpty() ? plays : warm;          // typical = median of warm starts
+        java.util.Collections.sort(base);
+        long median = base.get(base.size() / 2);
+        return new long[]{median, best, last, slow, plays.size()};
+    }
+
+    static String secs(long ms) { return sec(ms); }
+
     private static List<String> split(String s) {
         List<String> l = new ArrayList<>();
         for (String e : s.split(";")) if (!e.isEmpty()) l.add(e);

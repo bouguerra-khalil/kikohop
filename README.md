@@ -95,9 +95,12 @@ The pairing screen closes by itself, and the **Self-ADB** card in KikoHop turns 
 
 ## Settings
 
-Open **KikoHop** from the apps list to see its status and change settings. The **Hops** card counts hops today (reset at midnight) and in total, plus "ads skipped (est.)": one per hop, an estimate rather than a count of ads YouTube would really have shown. With **Count YouTube ad breaks** on, it shows the ad breaks YouTube announced for the hopped videos instead (see below), plus how many hops could not be checked.
+Open **KikoHop** from the apps list to see its status and change settings. The **Stats** card shows:
 
-The **Hops** card also shows hop speed over the last 50 hops: `Speed: avg 2.9 s · best 2.3 s · last 3.1 s (click → first frame)`, measured from the moment KikoHop sees the selection to the moment SmartTube reports the video playing. The first-frame time needs the notification-listener grant above; without it only the time until SmartTube opens is shown. Each hop also adds a `speed …` line to the recent activity.
+- **Hops today** (reset at local midnight) and **all time**, with a bar chart of the last 7 days.
+- **Ads avoided**, an estimate of the ad time you didn't sit through: about 60 s per ad break. Hops checked with **Count YouTube ad breaks** count the breaks YouTube announced (0 if none); other hops count one break each.
+- **Typical start**: the median time from selecting a video to SmartTube's first frame over the last 50 hops, leaving out slow starts (over 7 s, when SmartTube had been closed and starts cold); the best time is shown under it. Needs the notification-listener grant above. Each hop also adds a `speed …` line to the recent activity.
+- The last hop's title, what happened at the end of the video, and how many ad breaks YouTube announced in checked videos.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -110,7 +113,7 @@ The **Hops** card also shows hop speed over the last 50 hops: `Speed: avg 2.9 s 
 | **Black screen while hopping** | Hides YouTube's player during the switch. | On |
 | **Show video on hopping screen** | Shows the selected video's thumbnail, title and channel on the hopping screen. KikoHop fetches them from YouTube (`i.ytimg.com` and YouTube's public oEmbed endpoint); the screen never waits for them. Off shows the plain KikoHop logo screen. | On |
 | **Mute while hopping** | Silences YouTube's player or ad during the switch. | Off |
-| **Count YouTube ad breaks** | About 8 seconds after each hop, asks YouTube which ad breaks the video announces and adds them to the Hops card. This **sends the video ID to YouTube** (the public watch page, no account, no cookies), once per video per day. | Off |
+| **Count YouTube ad breaks** | About 8 seconds after each hop, asks YouTube which ad breaks the video announces and adds them to the Stats card. This **sends the video ID to YouTube** (the public watch page, no account, no cookies), once per video per day. | Off |
 
 Resume modes:
 

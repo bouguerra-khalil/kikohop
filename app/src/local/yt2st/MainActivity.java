@@ -35,7 +35,8 @@ public class MainActivity extends Activity {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView badge, events;
-    private StatusCard cService, cDetect, cLounge, cWifi, cLast;
+    private StatusCard cService, cDetect, cLounge, cWifi;
+    private StatsCard statsCard;   // StatsCard.java
     private StatusCard cSelfAdb;   // self-ADB
     private EditText adbCode;      // self-ADB pairing code
     private SwitchRow sRedirect, sResume, sEnd, sPrewarm, sCover, sUntilPlay, sMute;
@@ -112,7 +113,8 @@ public class MainActivity extends Activity {
         cSelfAdb = new StatusCard(left, "Self-ADB (TV's own wireless debugging)");
         cLounge = new StatusCard(left, "YouTube remote (Lounge)");
         cWifi = new StatusCard(left, "Wireless debugging");
-        cLast = new StatusCard(left, "Hops");
+        left.addView(section("STATS"));
+        statsCard = new StatsCard(this, left);
 
         right.addView(section("SETTINGS"));
         sRedirect = new SwitchRow(right, "Hop to SmartTube", "Play selected YouTube videos in SmartTube",
@@ -336,13 +338,7 @@ public class MainActivity extends Activity {
         wifiAction.setText(wifi ? "On" : (canWriteSecureSettings() ? "Press to switch on" : "Opens Developer options"));
         renderPairGrab();
 
-        // Hops card: persisted counters (Stats.java), then the last hop and the last end-of-video action.
-        String hops = Stats.summary(this);
-        String speed = HopTiming.summary(this);   // HopTiming.java
-        if (speed != null) hops += "\n" + speed;
-        if (Status.lastRedirectAt > 0) hops += "\nLast: " + Status.lastRedirect + "  ·  " + Status.ago(Status.lastRedirectAt);
-        if (EndOfVideo.lastAt > 0) hops += "\nVideo end: " + EndOfVideo.lastAction + "  ·  " + Status.ago(EndOfVideo.lastAt);
-        cLast.set(Stats.total(this) > 0 ? GOLD : SUB, hops);
+        statsCard.render();
 
         sRedirect.set(on);
         String rm = Status.resumeMode(this);

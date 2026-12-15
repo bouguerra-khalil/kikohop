@@ -21,7 +21,81 @@ final class Stats {
         SharedPreferences p = Status.prefs(c);
         int day = localDay();
         int today = p.getInt(DAY, 0) == day ? p.getInt(TODAY, 0) : 0;
-        p.edit().putInt(DAY, day).putInt(TODAY, today + 1).putLong(TOTAL, p.getLong(TOTAL, 0) + 1).apply();
+        p.edit().putInt(DAY, day).putInt(TODAY, today + 1).putLong(TOTAL, p.getLong(TOTAL, 0) + 1)
+                .putString(WEEK, bumpWeek(p.getString(WEEK, ""), day)).apply();
+    }
+
+    // ---- last 7 days (for the bar chart): "yyyymmdd:n;..." ----
+    private static final String WEEK = "statsWeek";
+
+    private static String bumpWeek(String s, int day) {
+        java.util.LinkedHashMap<Integer, Integer> m = parseWeek(s);
+        m.put(day, (m.containsKey(day) ? m.get(day) : 0) + 1);
+        StringBuilder sb = new StringBuilder();
+        int[] keep = lastDays(7);
+        for (int d : keep) if (m.containsKey(d)) sb.append(sb.length() > 0 ? ";" : "").append(d).append(':').append(m.get(d));
+        return sb.toString();
+    }
+
+    private static java.util.LinkedHashMap<Integer, Integer> parseWeek(String s) {
+        java.util.LinkedHashMap<Integer, Integer> m = new java.util.LinkedHashMap<>();
+        for (String e : s.split(";")) {
+            int i = e.indexOf(':');
+            if (i <= 0) continue;
+            try { m.put(Integer.parseInt(e.substring(0, i)), Integer.parseInt(e.substring(i + 1))); } catch (NumberFormatException ignored) {}
+        }
+        return m;
+    }
+
+    /** yyyymmdd of the last n days, oldest first (today last). */
+    static int[] lastDays(int n) {
+        int[] r = new int[n];
+        Calendar cal = Calendar.getInstance();
+        for (int i = n - 1; i >= 0; i--) {
+            r[i] = cal.get(Calendar.YEAR) * 10000 + (cal.get(Calendar.MONTH) + 1) * 100 + cal.get(Calendar.DAY_OF_MONTH);
+            cal.add(Calendar.DAY_OF_MONTH, -1);
+        }
+        return r;
+    }
+
+    /** Hops per day for the last 7 days, oldest first. Days before this feature count as 0 (today uses the live counter). */
+    static int[] week(Context c) {
+        java.util.LinkedHashMap<Integer, Integer> m = parseWeek(Status.prefs(c).getString(WEEK, ""));
+        int[] days = lastDays(7), r = new int[7];
+        for (int i = 0; i < 7; i++) r[i] = m.containsKey(days[i]) ? m.get(days[i]) : 0;
+        r[6] = Math.max(r[6], today(c));
+        return r;
+    }
+
+    // ---- time saved: the user sees ~60 s of ads per ad break in the official app ----
+    static final int AD_SECONDS = 60;
+
+    /**
+     * Estimated ad time avoided, in seconds: checked hops count 60 s per announced ad break; hops that were
+     * not checked (ad counting off, offline, older hops) count one 60 s break each.
+     */
+    static long secondsSavedTotal(Context c) {
+        SharedPreferences p = Status.prefs(c);
+        long unchecked = Math.max(0, total(c) - p.getLong(CHK_TOTAL, 0));
+        return (p.getLong(AD_TOTAL, 0) + unchecked) * AD_SECONDS;
+    }
+
+    static long secondsSavedToday(Context c) {
+        SharedPreferences p = Status.prefs(c);
+        boolean same = p.getInt(AD_DAY, 0) == localDay();
+        long breaks = same ? p.getInt(AD_TODAY, 0) : 0, checked = same ? p.getInt(CHK_TODAY, 0) : 0;
+        return (breaks + Math.max(0, today(c) - checked)) * AD_SECONDS;
+    }
+
+    /** Ad breaks YouTube announced for checked hops, and how many hops were checked (all time). */
+    static long adBreaksSeen(Context c) { return Status.prefs(c).getLong(AD_TOTAL, 0); }
+    static long hopsChecked(Context c) { return Status.prefs(c).getLong(CHK_TOTAL, 0); }
+
+    /** "1 h 05 min", "12 min", "45 s". */
+    static String duration(long sec) {
+        if (sec >= 3600) return (sec / 3600) + " h " + String.format(java.util.Locale.US, "%02d", sec / 60 % 60) + " min";
+        if (sec >= 60) return (sec / 60) + " min";
+        return sec + " s";
     }
 
     static int today(Context c) {
