@@ -213,4 +213,4 @@ KikoHop is an independent project. It is not affiliated with, endorsed by or spo
 
 ## License
 
-[MIT](LICENSE)
+[PolyForm Strict 1.0.0](LICENSE): you may use KikoHop and read its source for personal, non-commercial purposes; you may not redistribute it or publish modified versions. Releases 2.0–2.5 were published under the MIT License.

@@ -22,14 +22,14 @@ Rejected:
 - (b) vendored libadb-android + Conscrypt + native .so: several hundred KB plus native libs per ABI,
   for things the platform already gives us on Android 10+ (TLS 1.3 + exporter).
 - Shizuku's adb module: SPAKE2 through native BoringSSL (JNI) - same native-lib problem.
-- LADB: ships the real `adb` binary, GPL-3.0 (incompatible with this MIT repo for inclusion).
+- LADB: ships the real `adb` binary, GPL-3.0 (incompatible with this repo's license for inclusion).
 - Re-using the Mac's already-paired `~/.android/adbkey` on the TV: would avoid pairing, but copies a
   computer's private key onto the TV; not acceptable as the product route.
 
 Size: all new code is plain Java (no libraries, no native code); measured APK change in the final report.
 
 License: the Java code is written from the protocol (reading AOSP adb and BoringSSL sources, both
-Apache-2.0); no third-party source is copied, so nothing changes for the MIT repo.
+Apache-2.0); no third-party source is copied, so the repo's own license is unaffected.
 
 ## Behaviour across reboots (from AOSP 14 source, `AdbService` / `AdbDebuggingManager`)
 
