@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private TextView pairGrabView;   // pairing-code grab result (PairingCodeGrabber)
     private EditText code;
     // slow-mode banner (LogAccessGuard) and in-app updates (Updater)
-    private TextView slowBanner, updPill, updTitle, updValue;
+    private TextView slowBanner, updPill, updTitle, updValue, stValue;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() { render(); h.postDelayed(this, 500); }
@@ -149,6 +149,8 @@ public class MainActivity extends Activity {
         pairGrabView.setPadding(dp(16), 0, dp(16), dp(8));
         pairGrabView.setVisibility(View.GONE);
         right.addView(pairGrabView);
+        stValue = actionRow(right, "Install SmartTube", "", () -> { SmartTubeInstaller.install(this); render(); });
+        stValue.setMaxWidth(dp(260));
         actionRow(right, "Accessibility settings", "Where KikoHop's service is switched on",
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         actionRow(right, "Setup", "Step by step, no computer needed",
@@ -239,6 +241,7 @@ public class MainActivity extends Activity {
         MediaListener.smartTube(this);   // refreshes Status.mediaAccess for the "When video ends" hint
         LogAccessGuard.screenInFront = true;
         Updater.onScreenResumed(this);
+        SmartTubeInstaller.onScreenResumed(this);   // installs SmartTube when it is missing
         Updater.maybeCheck(this);
         h.post(refresh);
         // No log source yet: restart the in-app reader while this screen is in front, so Android
@@ -321,6 +324,7 @@ public class MainActivity extends Activity {
         else cDetect.set(AMBER, LogAccessGuard.describe());
         renderSlowBanner(on, logOk);
         renderUpdate();
+        renderSmartTube();
 
         if (Status.selfAdbAlive()) cSelfAdb.set(GREEN, "Connected — reads YouTube's log as the adb shell user");
         else if (SelfAdb.isPaired(this)) cSelfAdb.set(AMBER, Status.selfAdbState);
@@ -404,6 +408,13 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- updates (Updater) ----------------
+
+    private void renderSmartTube() {
+        String prog = SmartTubeInstaller.progress;
+        boolean missing = SmartTubeInstaller.missing(this);
+        ((View) stValue.getParent()).setVisibility(missing || prog != null ? View.VISIBLE : View.GONE);
+        stValue.setText(prog != null ? prog : "Not installed — KikoHop needs it to play videos");
+    }
 
     private void renderUpdate() {
         boolean avail = Updater.updateAvailable(this);
