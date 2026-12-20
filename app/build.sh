@@ -6,6 +6,17 @@ SDK=/opt/homebrew/share/android-commandlinetools
 BT=$SDK/build-tools/35.0.0
 JAR=$SDK/platforms/android-34/android.jar
 rm -rf build && mkdir -p build/res build/gen build/classes
+# Telemetry endpoint: kept out of git (Keychain service kikohop-telemetry, or env); empty = telemetry off.
+TELEMETRY_URL=${KIKOHOP_TELEMETRY_URL:-$(security find-generic-password -s kikohop-telemetry -a url -w 2>/dev/null || true)}
+TELEMETRY_KEY=${KIKOHOP_TELEMETRY_KEY:-$(security find-generic-password -s kikohop-telemetry -a ingest-key -w 2>/dev/null || true)}
+mkdir -p build/gen/local/yt2st
+cat > build/gen/local/yt2st/TelemetryConfig.java <<JAVA
+package local.yt2st;
+final class TelemetryConfig {
+    static final String URL = "$TELEMETRY_URL";
+    static final String KEY = "$TELEMETRY_KEY";
+}
+JAVA
 $BT/aapt2 compile --dir res -o build/res/ && true
 $BT/aapt2 link ${DEBUG:+--debug-mode} -I $JAR --manifest AndroidManifest.xml -o build/base.apk --java build/gen build/res/*.flat
 javac -nowarn -XDstringConcat=inline -source 11 -target 11 -cp $JAR -d build/classes $(find src build/gen -name '*.java') 2>&1 | grep -v 'bootstrap class path\|^1 warning\|source value\|target value\|To suppress' || true

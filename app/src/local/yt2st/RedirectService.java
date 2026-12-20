@@ -67,6 +67,7 @@ public class RedirectService extends AccessibilityService
         logGuard.start();
         Updater.startAutoChecks(this, main);
         SelfAdb.launch(this);  // self-ADB log source (no-op until paired)
+        Telemetry.init(this);
     }
 
     private LogAccessGuard logGuard;
