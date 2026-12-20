@@ -34,7 +34,7 @@ public class SetupActivity extends Activity {
 
     private final Ui ui = new Ui(this);
     private final Handler h = new Handler(Looper.getMainLooper());
-    private Step sA11y, sDev, sWifi, sPair, sGrant, sRemote;
+    private Step sA11y, sDev, sWifi, sPair, sGrant, sSmartTube, sRemote;
     private TextView progress, banner, finishBtn;
     private final TextView[] grantLines = new TextView[SelfGrant.COUNT];
     private EditText tvCode;
@@ -106,7 +106,11 @@ public class SetupActivity extends Activity {
             grantLines[i] = ui.text("", 13, Ui.SUB, Typeface.create("sans-serif", Typeface.NORMAL));
             sGrant.extra.addView(grantLines[i]);
         }
-        sRemote = new Step(root, 6, "Link the YouTube remote (optional)",
+        sSmartTube = new Step(root, 6, "Install SmartTube",
+                "KikoHop plays videos in SmartTube. Press Install: KikoHop downloads SmartTube's latest "
+                        + "release from its GitHub page; confirm Android's install prompt.",
+                "Install", () -> SmartTubeInstaller.install(this));
+        sRemote = new Step(root, 7, "Link the YouTube remote (optional)",
                 "In YouTube, open Settings › Link with TV code. Type the code here, then press Link.",
                 "Link", this::linkRemote);
         tvCode = new EditText(this);
@@ -144,6 +148,7 @@ public class SetupActivity extends Activity {
         inFront = true;
         SelfGrant.afterRestart(this, false);   // log a READ_LOGS grant that restarted KikoHop
         MediaListener.smartTube(this);
+        SmartTubeInstaller.onScreenResumed(this);   // installs SmartTube when it is missing
         h.post(refresh);
     }
 
@@ -207,20 +212,28 @@ public class SetupActivity extends Activity {
             SelfGrant.startAsync(this, false);
         }
 
-        // 6. YouTube remote
+        // 6. SmartTube
+        boolean st = !SmartTubeInstaller.missing(this);
+        String stProg = SmartTubeInstaller.progress;
+        if (st) sSmartTube.set(Ui.GREEN, "Installed", "Installed");
+        else if (SmartTubeInstaller.busy()) sSmartTube.set(Ui.AMBER, stProg != null ? stProg : "Installing…", "Installing…");
+        else sSmartTube.set(Ui.AMBER, stProg != null ? stProg : "Not installed", null);
+
+        // 7. YouTube remote
         sRemote.set(remote ? Ui.GREEN : Ui.SUB, remote ? "Linked" : "Not linked (optional)", null);
 
-        int done = (a11y ? 1 : 0) + (dev ? 1 : 0) + (wifi ? 1 : 0) + (paired ? 1 : 0) + (grants ? 1 : 0);
-        boolean all = done == 5;
-        progress.setText(all ? "Ready" : done + " of 5 done");
+        int done = (a11y ? 1 : 0) + (dev ? 1 : 0) + (wifi ? 1 : 0) + (paired ? 1 : 0) + (grants ? 1 : 0) + (st ? 1 : 0);
+        boolean all = done == 6;
+        progress.setText(all ? "Ready" : done + " of 6 done");
         progress.setTextColor(all ? Ui.BG : Ui.TEXT);
         progress.setBackground(ui.rounded(all ? Ui.GREEN : 0xFF2A2824, 0, 0, 40));
         finishBtn.setText(all ? "Finish" : "Finish anyway");
     }
 
     private void focusFirstOpenStep() {
-        Step[] steps = {sA11y, sDev, sWifi, sPair, sGrant};
-        boolean[] ok = {a11yOn(), devOn(), wifiOn(), SelfAdb.isPaired(this), SelfGrant.allGranted(this)};
+        Step[] steps = {sA11y, sDev, sWifi, sPair, sGrant, sSmartTube};
+        boolean[] ok = {a11yOn(), devOn(), wifiOn(), SelfAdb.isPaired(this), SelfGrant.allGranted(this),
+                !SmartTubeInstaller.missing(this)};
         for (int i = 0; i < steps.length; i++) {
             if (!ok[i]) { steps[i].button.requestFocus(); return; }
         }

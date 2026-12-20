@@ -80,6 +80,11 @@
             android:name=".Updater$InstallReceiver"
             android:exported="false" />
 
+        <!-- SmartTube install (SmartTubeInstaller): PackageInstaller session results. -->
+        <receiver
+            android:name=".SmartTubeInstaller$Receiver"
+            android:exported="false" />
+
         <!-- In-app updates test hook over adb (see Updater). DUMP = only shell/system may send. -->
         <receiver
             android:name=".Updater$DebugReceiver"

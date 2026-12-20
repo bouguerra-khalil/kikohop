@@ -356,7 +356,7 @@ public final class Updater {
         }
     }
 
-    private static boolean openUnknownSourcesSettings(Activity a) {
+    static boolean openUnknownSourcesSettings(Activity a) {
         Intent[] tries = {
                 new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName())),
                 new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
@@ -479,7 +479,7 @@ public final class Updater {
     // ---------------- http ----------------
 
     /** GET with redirects followed by hand (GitHub sends assets to another host); https only. */
-    private static HttpURLConnection open(String url, String accept, Context c) throws IOException {
+    static HttpURLConnection open(String url, String accept, Context c) throws IOException {
         for (int hop = 0; hop < 6; hop++) {
             if (!url.startsWith("https://")) throw new IOException("refusing non-https URL");
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
@@ -505,7 +505,7 @@ public final class Updater {
         throw new IOException("too many redirects");
     }
 
-    private static String msg(Exception e) {
+    static String msg(Exception e) {
         String m = e.getMessage();
         if (e instanceof java.net.UnknownHostException) return "no network";
         if (e instanceof java.net.SocketTimeoutException) return "network timeout";
