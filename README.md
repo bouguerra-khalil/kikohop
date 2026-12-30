@@ -49,7 +49,7 @@ Why KikoHop's accessibility service may read screen content: Android only lets a
 
 Notes on the wireless-debugging pairing:
 - Wireless debugging only switches back on by itself on a Wi-Fi network you already allowed (**Always allow on this network**).
-- Android forgets a paired key after 7 days without any connection, unless **Disable adb authorization timeout** is on in Developer options. KikoHop connects at every boot, so this only matters if the TV stays off for more than a week. After that, pair again (step 4).
+- By default, Android removes a wireless-debugging key 7 days after pairing, even if it is used every day. So after pairing, KikoHop switches on **Disable adb authorization timeout** (Developer options) for you, once. This applies to every computer or app you have allowed to debug the TV, not only KikoHop: they stay trusted until you remove them. You can switch the timeout back on; KikoHop then leaves it on until you pair again, and you will have to pair again every 7 days. If the key has already been removed, pair again (step 4).
 - To revoke access, remove `KikoHop@…` from the paired devices list.
 
 ### Restricted setting
